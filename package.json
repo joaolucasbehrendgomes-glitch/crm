@@ -1,0 +1,17 @@
+{
+  "name": "crm-realtor-pro",
+  "private": true,
+  "description": "Testes de caracterizacao do CRM (Playwright). O site em si nao tem build.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@supabase/supabase-js": "2.121.0",
+    "acorn": "8.19.2",
+    "eslint": "10.17.0",
+    "eslint-scope": "9.1.3",
+    "globals": "17.15.1"
+  }
+}

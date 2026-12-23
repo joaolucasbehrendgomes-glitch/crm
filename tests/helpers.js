@@ -1,0 +1,61 @@
+// Interceptacao total de rede: o SDK do Supabase vem de node_modules (versao fixa), todo o resto externo e bloqueado,
+// e as chamadas ao Supabase sao respondidas com dados falsos. Qualquer escrita (POST/PATCH/PUT/DELETE) e REGISTRADA, nunca enviada.
+const path = require('path');
+const fs = require('fs');
+const SDK = fs.readFileSync(path.join(__dirname, '..', 'node_modules', '@supabase', 'supabase-js', 'dist', 'umd', 'supabase.js'), 'utf8');
+const SB_HOST = 'acxkubuwfwdxmkrykbds.supabase.co';
+const USER = { id: '00000000-0000-4000-8000-000000000001', email: 'teste@exemplo.test', aud: 'authenticated', role: 'authenticated' };
+const PROFILE = { id: USER.id, nome: 'Corretor Teste', nivel: 'admin', permissoes: { deletar: true, exportar: true, email_massa: true, imoveis: true }, creci: '00000', telefone: '', telegram_chat_id: null, gerente_id: null };
+
+function sessaoFalsa() {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return { access_token: 'tok-falso', refresh_token: 'ref-falso', token_type: 'bearer', expires_in: 3600, expires_at: exp, user: USER };
+}
+
+/** tabelas: { clientes: [...], visitas: [...], ... }. logado: define a sessao no localStorage antes da pagina carregar. */
+async function preparar(page, { tabelas = {}, logado = true, loginOk = true } = {}) {
+  const escritas = [];      // { metodo, tabela, corpo }
+  const leituras = [];      // { tabela, query }
+  const externas = [];      // pedidos bloqueados
+  if (logado) {
+    await page.addInitScript(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), ['sb-acxkubuwfwdxmkrykbds-auth-token', sessaoFalsa()]);
+  }
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === '127.0.0.1') return route.continue();
+    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase-js')) {
+      return route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK });
+    }
+    if (url.hostname === SB_HOST) {
+      const m = route.request().method();
+      if (url.pathname.startsWith('/auth/v1/token')) {
+        return loginOk
+          ? route.fulfill({ status: 200, contentType: 'application/json', json: sessaoFalsa() })
+          : route.fulfill({ status: 400, contentType: 'application/json', json: { error: 'invalid_grant', error_description: 'Invalid login credentials' } });
+      }
+      if (url.pathname.startsWith('/auth/v1/user')) return route.fulfill({ status: 200, contentType: 'application/json', json: USER });
+      if (url.pathname.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204, body: '' });
+      const mt = url.pathname.match(/^\/rest\/v1\/([a-z_]+)/);
+      if (mt) {
+        const tabela = mt[1];
+        if (m === 'GET' || m === 'HEAD') {
+          leituras.push({ tabela, query: url.search });
+          let linhas = tabela === 'profiles' ? [PROFILE] : (tabelas[tabela] || []);
+          const unico = (route.request().headers()['accept'] || '').includes('vnd.pgrst.object');
+          if (unico) return route.fulfill({ status: linhas.length ? 200 : 406, contentType: 'application/json', json: linhas.length ? linhas[0] : { message: 'sem linhas' } });
+          return route.fulfill({ status: 200, contentType: 'application/json', json: linhas });
+        }
+        if (m === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
+        let corpo = null; try { corpo = route.request().postDataJSON(); } catch (e) { corpo = route.request().postData(); }
+        escritas.push({ metodo: m, tabela, corpo, query: url.search });
+        return route.fulfill({ status: m === 'DELETE' ? 204 : 201, contentType: 'application/json', json: Array.isArray(corpo) ? corpo : (corpo ? [corpo] : []) });
+      }
+      externas.push('supabase-nao-previsto ' + m + ' ' + url.pathname);
+      return route.fulfill({ status: 404, contentType: 'application/json', json: {} });
+    }
+    externas.push(url.hostname);
+    return route.abort('blockedbyclient');
+  });
+  return { escritas, leituras, externas };
+}
+module.exports = { preparar, USER, PROFILE, SB_HOST };

@@ -1,0 +1,77 @@
+// Sala: painel. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
+import { S } from './estado.js';
+import { avClr, buildWA, calcPrio, calcScore, getDias, initials, sc2c } from './utilidades.js';
+
+
+
+// ======= DASHBOARD =======
+export function renderDash(){
+  const counts={};let atacar=[];
+  S.DB.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),pr=calcPrio(c,d);if(pr==='🔥 Atacar agora')atacar.push({...c,sc,d});});
+  document.getElementById('dash-stats').innerHTML=[
+    {l:'Total',v:S.DB.length,c:'stat-gold',s:''},
+    {l:'Novo Lead',v:counts['Novo Lead']||0,c:'stat-blue',s:'Novo Lead'},
+    {l:'Atendimento',v:counts['Em Atendimento']||0,c:'stat-amber',s:'Em Atendimento'},
+    {l:'Em Proposta',v:counts['Em Proposta']||0,c:'stat-orange',s:'Em Proposta'},
+    {l:'Fechadas',v:counts['Venda Fechada']||0,c:'stat-green',s:'Venda Fechada'},
+    {l:'Perdidos',v:counts['Perdido']||0,c:'stat-red',s:'Perdido'},
+  ].map(x=>`<div class="stat-card ${x.c}" onclick="irParaClientes('${x.s}')" title="Ver: ${x.l}"><div class="stat-val">${x.v}</div><div class="stat-lbl">${x.l}</div></div>`).join('');
+
+  // ---- FUNIL DE CONVERSÃO ----
+  const funil_steps = [
+    {key:'Novo Lead',       label:'Novo Lead',       color:'#60a5fa'},
+    {key:'Em Atendimento',  label:'Em Atendimento',  color:'#fbbf24'},
+    {key:'Em Proposta',     label:'Em Proposta',     color:'#fb923c'},
+    {key:'Negociação',      label:'Negociação',      color:'#a78bfa'},
+    {key:'Venda Fechada',   label:'Venda Fechada',   color:'#34d399'},
+  ];
+  const total = S.DB.length || 1;
+  let funil_html = '';
+  funil_steps.forEach((step, i) => {
+    const cnt = counts[step.key] || 0;
+    const pct = Math.round((cnt / total) * 100);
+    // barW proporcional ao total de leads — não ao topo do funil
+    const barW = Math.min((cnt / total) * 100, 100);
+    funil_html += `<div class="funil-step" onclick="irParaClientes('${step.key}')" style="cursor:pointer" title="Ver: ${step.label}">
+      <div class="funil-step-name">${step.label}</div>
+      <div class="funil-step-count">${cnt}</div>
+      <div class="funil-bar-wrap">
+        <div class="funil-bar-fill" style="width:${barW}%;background:${step.color}">
+          ${cnt > 0 ? `<span class="funil-bar-lbl">${cnt}</span>` : ''}
+        </div>
+        <span class="funil-bar-pct">${pct}%</span>
+      </div>
+    </div>`;
+    if(i < funil_steps.length - 1) {
+      const next = counts[funil_steps[i+1].key] || 0;
+      const conv = cnt > 0 ? Math.round((next / cnt) * 100) : 0;
+      funil_html += `<div class="funil-arrow">
+        <div class="funil-arrow-line"></div>
+        <span class="funil-arrow-pct">↓ ${conv}% avançam</span>
+        <div class="funil-arrow-line"></div>
+      </div>`;
+    }
+  });
+  document.getElementById('dash-funil').innerHTML = funil_html;
+
+  // Taxa geral de conversão
+  const fechadas = counts['Venda Fechada'] || 0;
+  const perdidos = counts['Perdido'] || 0;
+  const ativos = S.DB.length - fechadas - perdidos;
+  const taxaConv = S.DB.length > 0 ? ((fechadas / S.DB.length) * 100).toFixed(1) : '0.0';
+  const ticketMedio = fechadas > 0 ? '—' : '—';
+  document.getElementById('dash-conv').innerHTML = `
+    <div class="conv-item" onclick="irParaClientes('')" title="Ver todos os leads"><div class="conv-val" style="color:var(--gold)">${S.DB.length}</div><div class="conv-lbl">Total Leads</div></div>
+    <div class="conv-item" onclick="irParaClientes('ativo')" title="Ver leads ativos"><div class="conv-val" style="color:var(--blue)">${ativos}</div><div class="conv-lbl">Ativos</div></div>
+    <div class="conv-item" onclick="irParaClientes('Venda Fechada')" title="Ver fechados"><div class="conv-val" style="color:var(--green)">${fechadas}</div><div class="conv-lbl">Fechados</div></div>
+    <div class="conv-item" onclick="irParaClientes('Perdido')" title="Ver perdidos"><div class="conv-val" style="color:var(--red)">${perdidos}</div><div class="conv-lbl">Perdidos</div></div>
+    <div class="conv-item" onclick="irParaClientes('Venda Fechada')" title="Ver fechados"><div class="conv-val" style="color:var(--gold)">${taxaConv}%</div><div class="conv-lbl">Conversão</div></div>
+  `;
+  const el=document.getElementById('dash-atacar');
+  if(!atacar.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Nenhum lead para atacar 🎉</div>';return;}
+  atacar.sort((a,b)=>b.sc-a.sc);
+  el.innerHTML=atacar.map(c=>{const av=avClr(c.nome),scc=sc2c(c.sc),wl=buildWA(c.telefone);return`<div class="ait"><div class="ait-av" style="background:${av}20;color:${av}">${initials(c.nome)}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${c.status} · ${c.local||'—'} · ${c.d}d sem atualizar</div></div><div class="ait-right"><span style="color:${scc};font-weight:700;font-size:15px">${c.sc}</span>${wl?`<a href="${wl}" target="_blank" class="wa-pill">💬 WA</a>`:''}</div></div>`;}).join('');
+}
+
+// Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
+Object.assign(window, { renderDash });

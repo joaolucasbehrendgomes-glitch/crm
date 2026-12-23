@@ -1,0 +1,13 @@
+// Uma funcao por tabela do banco. Todo acesso a uma tabela passa por aqui, entao "quem usa a tabela X" = "quem chama tabelaX()".
+import { _sb } from './config.js';
+
+export const tabelaClientes = () => _sb.from('clientes');
+export const tabelaDadosFinanceiros = () => _sb.from('dados_financeiros');
+export const tabelaImoveis = () => _sb.from('imoveis');
+export const tabelaInteracoes = () => _sb.from('interacoes');
+export const tabelaLogAtividades = () => _sb.from('log_atividades');
+export const tabelaNotas = () => _sb.from('notas');
+export const tabelaProfiles = () => _sb.from('profiles');
+export const tabelaVisitas = () => _sb.from('visitas');
+
+Object.assign(window, { tabelaClientes, tabelaDadosFinanceiros, tabelaImoveis, tabelaInteracoes, tabelaLogAtividades, tabelaNotas, tabelaProfiles, tabelaVisitas });

@@ -1,0 +1,475 @@
+// Sala: clientes. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
+import { S } from './estado.js';
+import { SB_KEY, SB_URL } from './config.js';
+import { avClr, bCl, bGr, bPot, bPr, bSt, buildWA, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, showConfirm, showToast } from './utilidades.js';
+import { renderDash } from './painel.js';
+import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
+import { renderDests } from './email.js';
+import { loadImoveis, renderMatches } from './imoveis.js';
+import { HIST_TYPES, renderInteractions, renderNotes } from './atendimento.js';
+import { tabelaClientes, tabelaVisitas } from './tabelas.js';
+
+
+
+
+// Converte snake_case Supabase → camelCase CRM
+export const fromSB = row => ({
+  id: row.id,
+  data: row.data_lead||'',
+  nome: row.nome||'',
+  telefone: row.telefone||'',
+  email: row.email||'',
+  origem: row.origem||'',
+  imovelOrigem: row.imovel_origem||'',
+  imovelAtual: row.imovel_atual||'',
+  status: row.status||'Novo Lead',
+  potencial: row.potencial||'',
+  momento: row.momento||'',
+  motivo: row.motivo||'',
+  objecao: row.objecao||'',
+  decisor: row.decisor||'',
+  sinais: row.sinais||[],
+  contatos: row.contatos||[],
+  local: row.local||'',
+  obs: row.obs||'',
+  createdAt: row.created_at||new Date().toISOString(),
+  lastEdit: row.updated_at||row.created_at||new Date().toISOString()
+});
+
+// Converte camelCase CRM → snake_case Supabase
+export const toSB = c => ({
+  id: c.id,
+  user_id: S.currentUser?.id || null,
+  data_lead: c.data||null,
+  nome: c.nome,
+  telefone: c.telefone||null,
+  email: c.email||null,
+  origem: c.origem||null,
+  imovel_origem: c.imovelOrigem||null,
+  imovel_atual: c.imovelAtual||null,
+  status: c.status||'Novo Lead',
+  potencial: c.potencial||null,
+  momento: c.momento||null,
+  motivo: c.motivo||null,
+  objecao: c.objecao||null,
+  decisor: c.decisor||null,
+  sinais: c.sinais||[],
+  contatos: c.contatos||[],
+  local: c.local||null,
+  obs: c.obs||null,
+  created_at: c.createdAt||new Date().toISOString()
+});
+
+
+// ======= SUPABASE CRUD =======
+export const sbSaveClient = async (c) => {
+  const { error } = await tabelaClientes().upsert(toSB(c), { onConflict: 'id' });
+  if(error) { console.error('sbSaveClient:', error.message); S.sbOnline=false; if(typeof atualizarIndicador==='function') atualizarIndicador(); return error; }
+  S.sbOnline=true; if(typeof atualizarIndicador==='function') atualizarIndicador();
+  return null;
+};
+
+export const sbDeleteClient = async (id) => {
+  const { error } = await tabelaClientes().delete().eq('id', id);
+  if(error) console.error('sbDeleteClient:', error.message);
+};
+
+// ======= INIT: Load from Supabase =======
+// Indicador de conexão — função global
+// ======= NOTA POPUP (LAYOUT A) =======
+export function showNotaPopup(clientId) {
+  const c = S.DB.find(x => x.id === clientId);
+  if(!c) return;
+  document.getElementById('nota-popup-nome').textContent = c.nome;
+  const body = document.getElementById('nota-popup-body');
+  if(c.obs && c.obs.trim()) {
+    body.className = 'nota-popup-body';
+    body.textContent = c.obs;
+  } else {
+    body.className = 'nota-popup-empty';
+    body.textContent = 'Nenhuma nota. Clique em Editar para adicionar.';
+  }
+  document.getElementById('nota-popup-edit-btn').onclick = () => { closeNotaPopup(); openModal(clientId); };
+  document.getElementById('nota-popup-overlay').classList.add('open');
+}
+export function closeNotaPopup() {
+  document.getElementById('nota-popup-overlay').classList.remove('open');
+}
+
+// Navegar para Clientes mostrando apenas ativos (excluindo Perdido e Venda Fechada)
+export function irParaClientesAtivos() {
+  goTo('clientes');
+  setTimeout(() => {
+    // Ativa chip "Todos" visualmente (não há chip próprio para "Ativos")
+    document.querySelectorAll('.fchip').forEach(c => c.classList.remove('on'));
+    const todosChip = document.querySelector('.fchip[data-fs=""]');
+    if(todosChip) todosChip.classList.add('on');
+    S.filterStatus = '__ativos__';
+    const sel = document.getElementById('fa-status');
+    if(sel) sel.value = '';
+    renderAll();
+    const lp = document.querySelector('.list-pane');
+    if(lp) lp.scrollTop = 0;
+  }, 150);
+}
+
+// Navegar para Clientes com filtro de status
+// status='ativo' ou '__ativos__' → mostra todos exceto Perdido e Venda Fechada
+export function irParaClientes(status) {
+  goTo('clientes');
+  setTimeout(() => {
+    const isAtivo = status === 'ativo' || status === '__ativos__';
+    // Atualizar chips de filtro
+    document.querySelectorAll('.fchip').forEach(c => {
+      const fs = c.getAttribute('data-fs') || '';
+      // Para filtro ativo, nenhum chip específico ativa (mantém "Todos" ligado)
+      if(isAtivo) {
+        c.classList.toggle('on', fs === '');
+      } else {
+        c.classList.toggle('on', fs === (status||''));
+      }
+    });
+    S.filterStatus = isAtivo ? '__ativos__' : (status || '');
+    // Atualizar select layout A (só para status reais)
+    const sel = document.getElementById('fa-status');
+    if(sel) sel.value = isAtivo ? '' : (status || '');
+    renderAll();
+    // Scroll ao topo da lista
+    const lp = document.querySelector('.list-pane');
+    if(lp) lp.scrollTop = 0;
+  }, 150);
+}
+
+export function atualizarIndicador() {
+  const el = document.getElementById('sb-status');
+  if(!el) return;
+  if(S.sbOnline) {
+    el.textContent = '🟢 Nuvem';
+    el.style.color = '#4ade80';
+  } else {
+    el.textContent = '🔴 Offline';
+    el.style.color = '#f87171';
+  }
+}
+
+export async function initData() {
+  try {
+    const [{ data: cls, error: clsErr }, { data: vis, error: visErr }] = await Promise.all([
+      tabelaClientes().select('*').order('created_at', { ascending: true }),
+      tabelaVisitas().select('*').order('created_at', { ascending: true })
+    ]);
+
+    if(clsErr) throw clsErr;
+
+    S.sbOnline = true;
+    S.DB  = (cls||[]).map(fromSB);
+    S.VIS = (vis||[]).map(visFromSB);
+
+    // Migração de status legado: "Ajustes de viabilidade" → "Em Proposta"
+    const legacyClients = S.DB.filter(c => c.status === 'Ajustes de viabilidade');
+    if(legacyClients.length > 0) {
+      legacyClients.forEach(c => { c.status = 'Em Proposta'; });
+      Promise.all(legacyClients.map(c =>
+        tabelaClientes().update({ status: 'Em Proposta' }).eq('id', c.id)
+      )).catch(() => {});
+    }
+
+  } catch(e) {
+    S.sbOnline = false;
+    console.error('initData:', e.message || e);
+    showToast('Erro ao carregar dados. Verifique a conexão.', 'error');
+  }
+  renderAll(); renderDash(); renderVisitas(); renderDests(); renderCliSel();
+  if(S.DB.length && S.curLayout==='c' && window.innerWidth>700) selectClient(S.DB[0].id);
+  await loadImoveis();
+  atualizarIndicador();
+  clearInterval(window._sbStatusInterval);
+  window._sbStatusInterval = setInterval(async () => {
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/clientes?limit=1`, {
+        headers:{'apikey':SB_KEY,'Authorization':'Bearer '+(S._sbSession?.access_token||SB_KEY)}
+      });
+      S.sbOnline = r.ok;
+    } catch(e) { S.sbOnline = false; }
+    atualizarIndicador();
+  }, 15000);
+}
+
+// ======= RENDER A (TABLE) =======
+export function renderA(){
+  const rows=getRows();
+  document.getElementById('fa-count').textContent=`${rows.length} cliente(s)`;
+  document.getElementById('fa-tbody').innerHTML=rows.map(c=>{
+    const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d),ga=calcGarg(d);
+    const scc=sc2c(sc),wl=buildWA(c.telefone);
+    return`<tr>
+      <td style="font-weight:600;color:var(--text)">${c.nome}</td>
+      <td><div style="font-family:monospace;font-size:11px;color:var(--text2)">${c.telefone||'—'}</div>${wl?`<a class="wa" href="${wl}" target="_blank">💬 WA</a>`:''}</td>
+      <td class="td-trunc" title="${c.imovelAtual||''}">${c.imovelAtual||'—'}</td>
+      <td style="font-size:11px;color:var(--text2)">${c.origem||'—'}</td>
+      <td><span class="badge ${bSt(c.status)}">${c.status||'—'}</span></td>
+      <td><span class="badge ${bCl(cl)}">${cl}</span></td>
+      <td><span class="badge ${bPr(pr)}">${pr}</span></td>
+      <td><div class="score-wrap"><span class="score-n" style="color:${scc}">${sc}</span><div class="score-bar"><div class="score-fill" style="width:${sc}%;background:${scc}"></div></div></div></td>
+      <td style="text-align:center;color:${d>=15?'var(--red)':'var(--text2)'};font-weight:${d>=15?600:400}">${d}</td>
+      <td><span class="badge ${bGr(ga)}">${ga}</span></td>
+      <td><span class="badge ${bPot(c.potencial)}">${c.potencial||'—'}</span></td>
+      <td style="font-size:11px;color:var(--text2)">${c.momento||'—'}</td>
+      <td style="font-size:11px;color:var(--gold)">${c.local||'—'}</td>
+      <td style="text-align:center"><button onclick="showNotaPopup('${c.id}')" style="background:none;border:none;cursor:pointer;font-size:15px;padding:2px 4px;line-height:1;border-radius:4px;transition:transform .15s" title="${(c.obs&&c.obs.trim())?'Ver nota':'Sem nota — clique para editar'}" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform=''">${(c.obs&&c.obs.trim())?'🟢':'🔴'}</button></td>
+      <td><div style="display:flex;gap:4px"><button class="act-btn" onclick="openModal('${c.id}')">✏️</button><button class="del-btn" onclick="deleteClient('${c.id}')">🗑</button></div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ======= RENDER B (KANBAN) =======
+export function renderB(){
+  const COLS=[
+    {key:'Novo Lead',label:'NOVO LEAD',cls:'col-nl'},
+    {key:'Em Atendimento',label:'ATENDIMENTO',cls:'col-ea'},
+    {key:'Em Proposta',label:'EM PROPOSTA',cls:'col-ep'},
+    {key:'Venda Fechada',label:'FECHADO',cls:'col-vf'},
+  ];
+  const rows=getRows();
+  document.getElementById('fb-board').innerHTML=COLS.map(col=>{
+    const cards=rows.filter(c=>c.status===col.key);
+    return`<div class="col ${col.cls}">
+      <div class="col-hd"><div class="col-title">${col.label}</div><div class="col-cnt">${cards.length}</div></div>
+      <div class="col-body">${cards.map(c=>{
+        const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
+        const scc=sc2c(sc),wl=buildWA(c.telefone);
+        const clCls={'🔥 Muito quente':'b-mquente','🔥 Quente':'b-quente','🟡 Morno':'b-morno','❄️ Frio':'b-frio'}[cl]||'';
+        const prCls={'🔥 Atacar agora':'b-atacar','🟡 Acompanhar':'b-acomp'}[pr]||'';
+        return`<div class="kcard" onclick="openModal('${c.id}')">
+          <div class="kcard-name">${c.nome}</div>
+          <div class="kcard-imovel">🏠 ${c.imovelAtual||'—'} · 📍${c.local||'—'}</div>
+          <div class="kcard-tags">
+            ${clCls?`<span class="badge ${clCls}" style="font-size:10px">${cl}</span>`:''}
+            ${prCls?`<span class="badge ${prCls}" style="font-size:10px">${pr}</span>`:''}
+          </div>
+          <div class="kcard-footer">
+            <div class="kcard-score"><div class="kdot" style="background:${scc}"></div><span class="kscore" style="color:${scc}">${sc}</span><span class="kdays" style="background:${d>=15?'#7f1d1d20':'#064e3b20'};color:${d>=15?'var(--red)':'var(--green)'}">${d}d</span></div>
+            <div style="display:flex;align-items:center;gap:4px">
+              ${wl?`<a class="wa-pill" href="${wl}" target="_blank" style="font-size:10px;padding:3px 7px" onclick="event.stopPropagation()">💬 WA</a>`:''}
+              <button class="kcard-del" onclick="event.stopPropagation();deleteClient('${c.id}')" title="Deletar cliente">🗑️</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+// ======= RENDER C (LISTA+PAINEL) =======
+export function renderC(){
+  const rows=getRows();
+  document.getElementById('fc-count').textContent=rows.length;
+  const body=document.getElementById('fc-list');
+  if(!rows.length){body.innerHTML='<div style="padding:30px;text-align:center;color:var(--text3);font-size:13px">Nenhum cliente</div>';return;}
+  body.innerHTML=rows.map(c=>{
+    const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
+    const scc=sc2c(sc),av=avClr(c.nome);
+    const clMap={'🔥 Muito quente':'ltag b-mquente','🔥 Quente':'ltag b-quente','🟡 Morno':'ltag b-morno','❄️ Frio':'ltag b-frio','🟢 Fechado':'ltag b-fechado','⚫ Perdido':'ltag b-perdido'};
+    return`<div class="litem${S.activeClient===c.id?' sel':''}" onclick="selectClient('${c.id}')">
+      <div class="lav" style="background:${av}20;color:${av}">${initials(c.nome)}</div>
+      <div class="litem-main">
+        <div class="litem-name">${c.nome}</div>
+        <div class="litem-sub">🏠 ${c.imovelAtual||'—'} · 📍${c.local||'—'}</div>
+        <div class="litem-tags">
+          <span class="${clMap[cl]||'ltag b-frio'}">${cl}</span>
+          ${pr.includes('Atacar')?'<span class="ltag b-atacar">⚡ Atacar</span>':''}
+        </div>
+      </div>
+      <div class="litem-right">
+        <div class="score-circle" style="color:${scc};border-color:${scc}50;background:${scc}12">${sc}</div>
+        <div class="days-lbl" style="color:${d>=15?'var(--red)':'var(--text3)'}">${d}d</div>
+        <button class="litem-del" onclick="event.stopPropagation();deleteClient('${c.id}')" title="Deletar cliente">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+export function renderAll(){
+  if(S.curLayout==='a')renderA();
+  else if(S.curLayout==='b')renderB();
+  else renderC();
+}
+
+// ======= DETAIL =======
+export function selectClient(id){
+  S.activeClient=id; renderC();
+  const c=S.DB.find(x=>x.id===id); if(!c)return;
+  const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d),ga=calcGarg(d);
+  const scc=sc2c(sc),av=avClr(c.nome),wl=buildWA(c.telefone);
+  const chipH=(arr,col)=>arr.length?arr.map(v=>`<span class="ichip" style="background:${col}18;color:${col};border:1px solid ${col}30">${v}</span>`).join(''):'<span style="color:var(--text3);font-size:11px">Nenhum</span>';
+  document.getElementById('detail-content').innerHTML=`
+    <div class="detail-wrap">
+      <div class="detail-hero">
+        <div class="detail-av" style="background:${av}20;color:${av}">${initials(c.nome)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="detail-name">${c.nome}</div>
+          <div class="detail-meta">
+            <span class="dmeta">📞 ${c.telefone||'—'}</span>
+            ${c.email?`<span class="dmeta">✉️ ${c.email}</span>`:''}
+            <span class="dmeta">📍 ${c.local||'—'}</span>
+            <span class="dmeta">🕐 ${d}d sem atualizar</span>
+            ${c.origem?`<span class="dmeta">🔗 ${c.origem}</span>`:''}
+          </div>
+          <div class="detail-badges">
+            <span class="dbadge ${bSt(c.status)}">${c.status||'—'}</span>
+            <span class="dbadge ${bCl(cl)}">${cl}</span>
+            <span class="dbadge ${bPr(pr)}">${pr}</span>
+          </div>
+          <div class="detail-btns">
+            ${wl?`<a href="${wl}" target="_blank" class="dbt dbt-wa">💬 WhatsApp</a>`:''}
+            ${c.email?`<a href="mailto:${c.email}" class="dbt" style="color:var(--blue);border-color:#1e3a5f">✉️ E-mail</a>`:''}
+            <button class="dbt" onclick="openModal('${c.id}')">✏️ Editar</button>
+            <button class="dbt dbt-del" onclick="deleteClient('${c.id}')">🗑️ Deletar Cliente</button>
+          </div>
+        </div>
+      </div>
+      <div class="score-block">
+        <div><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Score</div><div class="score-big" style="color:${scc}">${sc}</div></div>
+        <div class="score-right">
+          <div class="score-lbl">${cl} · ${pr}</div>
+          <div class="score-track"><div class="score-fill-big" style="width:${sc}%;background:${scc}"></div></div>
+          <div class="score-sub">Gargalo: <span style="color:${d>=15?'var(--red)':'var(--green)'}">${ga}</span> · Potencial: ${c.potencial||'—'}</div>
+        </div>
+      </div>
+      <div class="info-grid">
+        <div class="icard"><div class="ilbl">Imóvel Origem</div><div class="ival">${c.imovelOrigem||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Imóvel Atual</div><div class="ival accent">${c.imovelAtual||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Momento de Compra</div><div class="ival">${c.momento||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Decisor Real</div><div class="ival">${c.decisor||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Motivo</div><div class="ival">${c.motivo||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Objeção</div><div class="ival">${c.objecao||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Sinais de Interesse</div><div class="chips-row">${chipH(c.sinais||[],'#60a5fa')}</div></div>
+        <div class="icard"><div class="ilbl">Nível de Contato</div><div class="chips-row">${chipH(c.contatos||[],'#34d399')}</div></div>
+      </div>
+      ${c.obs?`<div class="obs-card"><div class="obs-lbl">💡 Observação Estratégica</div><div class="obs-txt">"${c.obs}"</div></div>`:''}
+      <div class="nota-section">
+        <div class="nota-section-title">📝 Notas Rápidas</div>
+        <div class="nota-input-wrap">
+          <textarea class="nota-textarea" id="nota-input-${c.id}" data-client-id="${c.id}" placeholder="Anotação rápida... (Ctrl+Enter para salvar)"></textarea>
+          <button class="nota-save-btn" onclick="addNote('${c.id}')">Salvar</button>
+        </div>
+        <div id="nota-list-${c.id}"></div>
+      </div>
+      <div class="match-section">
+        <div class="match-header">
+          <div class="match-title">🎯 Imóveis Compatíveis</div>
+          <span class="match-badge" id="match-badge-${c.id}">0</span>
+        </div>
+        <div class="match-list" id="match-list-${c.id}"></div>
+      </div>
+      <div class="hist-section">
+        <div class="hist-header">
+          <div class="hist-title">📋 Histórico de Interações</div>
+          <button class="hist-add-btn" onclick="toggleHistForm('${c.id}')">＋ Registrar</button>
+        </div>
+        <div class="hist-form" id="hist-form-${c.id}">
+          <div class="hist-type-row">
+            ${HIST_TYPES.map(t=>`<button class="hist-type-btn${t.key==='ligacao'?' sel':''}" data-type="${t.key}" onclick="selectHistType('${t.key}')">${t.label}</button>`).join('')}
+          </div>
+          <textarea class="hist-note-input" id="hist-note-${c.id}" placeholder="Observação (opcional)..." rows="2"></textarea>
+          <div class="hist-form-btns">
+            <button class="hist-form-cancel" onclick="toggleHistForm('${c.id}')">Cancelar</button>
+            <button class="hist-form-save" onclick="addInteraction('${c.id}')">✓ Salvar</button>
+          </div>
+        </div>
+        <div class="hist-timeline" id="hist-list-${c.id}"></div>
+      </div>
+    </div>`;
+  renderNotes(c.id);
+  renderInteractions(c.id);
+  renderMatches(c.id);
+  if(window.innerWidth<=700) document.getElementById('detail-pane').classList.add('open');
+}
+
+export function closeDetail(){document.getElementById('detail-pane').classList.remove('open');S.activeClient=null;}
+
+export async function deleteClient(id){
+  const c = S.DB.find(x=>x.id===id);
+  showConfirm(
+    'Excluir cliente?',
+    `Tem certeza que deseja excluir "${c?c.nome:'este cliente'}"? Esta ação não pode ser desfeita.`,
+    '👤',
+    async () => {
+      S.DB=S.DB.filter(c=>c.id!==id); await sbDeleteClient(id); S.activeClient=null;
+      document.getElementById('detail-content').innerHTML='<div class="empty-detail"><div style="font-size:36px">🗑</div><div>Removido</div></div>';
+      if(window.innerWidth<=700) closeDetail();
+      renderAll(); renderDash(); renderDests(); renderCliSel();
+      showToast('Cliente deletado ✅','success');
+    }
+  );
+}
+
+// ======= FILTERS =======
+export function setChipFilter(el,val){document.querySelectorAll('.fchip').forEach(c=>c.classList.remove('on'));el.classList.add('on');S.filterStatus=val;renderAll();}
+export function onSearch(){S.searchQ=(document.getElementById('global-search').value||'').toLowerCase();renderAll();}
+export function clearFilters(){['fa-status','fa-classif','fa-prio'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});renderAll();}
+
+
+// ======= MODAL =======
+export function openModal(id){
+  S.editId=id||null;
+  document.getElementById('modal-title').textContent=id?'Editar Cliente':'Novo Cliente';
+  ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
+  ['f-origem','f-status','f-pot','f-momento','f-motivo','f-objecao','f-decisor'].forEach(i=>document.getElementById(i).value='');
+  document.querySelectorAll('#g-sinal .chip,#g-contato .chip').forEach(ch=>{ch.classList.remove('on');ch.classList.add('off');});
+  document.querySelectorAll('.lchip').forEach(ch=>ch.classList.remove('on'));
+  document.getElementById('local-outro').value='';document.getElementById('local-outro').classList.remove('show');
+  document.getElementById('wa-prev').innerHTML='';
+  ['cv-score','cv-class','cv-prio','cv-garg'].forEach(i=>document.getElementById(i).textContent='—');
+  if(id){
+    const c=S.DB.find(x=>x.id===id);
+    if(c){
+      document.getElementById('f-data').value=c.data||'';document.getElementById('f-nome').value=c.nome||'';
+      document.getElementById('f-tel').value=c.telefone||'';document.getElementById('f-email').value=c.email||'';
+      document.getElementById('f-imorig').value=c.imovelOrigem||'';document.getElementById('f-imatual').value=c.imovelAtual||'';
+      document.getElementById('f-obs').value=c.obs||'';document.getElementById('f-origem').value=c.origem||'';
+      document.getElementById('f-status').value=c.status||'';document.getElementById('f-pot').value=c.potencial||'';
+      document.getElementById('f-momento').value=c.momento||'';document.getElementById('f-motivo').value=c.motivo||'';
+      document.getElementById('f-objecao').value=c.objecao||'';document.getElementById('f-decisor').value=c.decisor||'';
+      (c.sinais||[]).forEach(v=>{const ch=document.querySelector(`#g-sinal [data-v="${v}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
+      (c.contatos||[]).forEach(v=>{const ch=document.querySelector(`#g-contato [data-v="${v}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
+      const lc=document.querySelector(`.lchip[data-v="${c.local}"]`);
+      if(lc)lc.classList.add('on');
+      else if(c.local){document.querySelector('.lchip[data-v="__outro__"]').classList.add('on');document.getElementById('local-outro').value=c.local;document.getElementById('local-outro').classList.add('show');}
+      waPreview();computeAll();
+    }
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+export function closeModal(){document.getElementById('modal-overlay').classList.remove('open');S.editId=null;}
+export function togChip(el){el.classList.toggle('on');el.classList.toggle('off');computeAll();}
+export function togLocal(el){document.querySelectorAll('.lchip').forEach(c=>c.classList.remove('on'));el.classList.add('on');el.dataset.v==='__outro__'?document.getElementById('local-outro').classList.add('show'):document.getElementById('local-outro').classList.remove('show');computeAll();}
+export function getChips(gid){return Array.from(document.querySelectorAll(`#${gid} .chip.on`)).map(c=>c.dataset.v);}
+export function getLocal(){const s=document.querySelector('.lchip.on');return s?(s.dataset.v==='__outro__'?document.getElementById('local-outro').value:s.dataset.v):'';}
+export function waPreview(){const t=document.getElementById('f-tel').value,wl=buildWA(t),el=document.getElementById('wa-prev');if(wl)el.innerHTML=`<a href="${wl}" target="_blank" style="color:#22c55e">💬 ${wl}</a>`;else if(t&&t.replace(/[^0-9]/g,'').length>3)el.textContent='⚠️ Número inválido';else el.textContent='';}
+export function computeAll(){
+  const si=getChips('g-sinal'),ct=getChips('g-contato');
+  let d=0;if(S.editId){const o=S.DB.find(x=>x.id===S.editId);if(o)d=getDias(o);}
+  const c={status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:si,contatos:ct,diasSemAtualiz:d};
+  const sc=calcScore(c),cl=calcClassif(c,sc),pr=calcPrio(c,d),ga=calcGarg(d);
+  document.getElementById('cv-score').textContent=sc;document.getElementById('cv-class').textContent=cl;document.getElementById('cv-prio').textContent=pr;document.getElementById('cv-garg').textContent=ga;
+}
+
+export async function saveClient(){
+  const nome=document.getElementById('f-nome').value.trim();
+  // eslint-disable-next-line no-const-assign -- erro que ja existia no site (nome vazio lanca TypeError); coberto pelo teste 20-clientes. Conserto e outra mudanca.
+  if(!nome) nome = 'Lead sem nome';
+  const now=new Date().toISOString();
+  const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
+  const originalDB=[...S.DB];
+  if(S.editId)S.DB=S.DB.map(c=>c.id===S.editId?data:c);else S.DB.push(data);
+  const saveErr=await sbSaveClient(data);
+  if(saveErr){ S.DB=originalDB; showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
+  closeModal();renderAll();renderDash();renderDests();renderCliSel();
+  if(S.curLayout==='c') selectClient(data.id);
+  showToast(S.editId?'Atualizado!':'Cliente salvo!','success');
+}
+
+// Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
+Object.assign(window, { fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });
