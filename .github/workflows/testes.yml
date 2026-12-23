@@ -1,0 +1,45 @@
+name: Testes do CRM
+
+# Roda so no push dos branches de refatoracao e nos pull requests para a main.
+# Nao tem segredo, nao publica nada e nao fala com o Supabase real (os testes interceptam a rede).
+on:
+  push:
+    branches: ['refactor/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions fixadas pelo codigo exato (SHA), nao por tag que pode mudar
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Instalar dependencias (versoes travadas no package-lock.json)
+        run: npm ci --ignore-scripts
+      - name: Conferir os modulos (nome nao declarado, atribuicao a const)
+        run: npx eslint js
+      - name: Instalar o Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Testes de caracterizacao
+        run: npx playwright test
+      - name: Guardar o relatorio se falhar
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultado-dos-testes
+          path: test-results/
+          retention-days: 7

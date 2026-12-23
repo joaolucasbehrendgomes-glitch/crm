@@ -71,3 +71,12 @@ test('logout chama signOut e registra log (escrita interceptada em log_atividade
   await page.evaluate(() => { fazerLogout(); });
   await expect.poll(() => rede.escritas.filter(e => e.tabela === 'log_atividades').length).toBeGreaterThan(0);
 });
+
+test('excluir visita usa delete filtrado por id em visitas', async ({ page }) => {
+  const rede = await abrir(page);
+  await page.evaluate(() => sbDeleteVis('v1'));
+  await expect.poll(() => rede.escritas.filter(e => e.metodo === 'DELETE').length).toBe(1);
+  const d = rede.escritas.find(e => e.metodo === 'DELETE');
+  expect(d.tabela).toBe('visitas');
+  expect(decodeURIComponent(d.query)).toContain('id=eq.v1');
+});

@@ -4,13 +4,15 @@ const { preparar } = require('./helpers');
 const CLIENTES = [
   { id: 'c1', nome: 'Maria Teste', telefone: '000', email: 'maria@exemplo.test', status: 'Novo Lead', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' },
   { id: 'c2', nome: 'Joao Teste', telefone: '111', email: 'joao@exemplo.test', status: 'Em Proposta', created_at: '2026-12-02T10:00:00Z', updated_at: '2026-12-02T10:00:00Z' },
+  { id: 'c3', nome: 'Ana Teste', telefone: '222', email: 'ana@exemplo.test', status: 'Em Atendimento', created_at: '2026-12-03T10:00:00Z', updated_at: '2026-12-03T10:00:00Z' },
+  { id: 'c4', nome: 'Leo Antigo', telefone: '333', email: 'leo@exemplo.test', status: 'Ajustes de viabilidade', created_at: '2026-12-04T10:00:00Z', updated_at: '2026-12-04T10:00:00Z' },
 ];
 
 async function abrir(page, extra = {}) {
   const rede = await preparar(page, { tabelas: { clientes: CLIENTES, visitas: [], imoveis: [], ...extra } });
   await page.goto('/index.html');
   await expect(page.locator('#login-screen')).toHaveClass(/hidden/);
-  await expect.poll(() => page.evaluate(() => typeof DB !== 'undefined' && DB.length)).toBe(2);
+  await expect.poll(() => page.evaluate(() => typeof DB !== 'undefined' && DB.length)).toBe(4);
   return rede;
 }
 
@@ -32,8 +34,8 @@ test('salvar cliente novo faz upsert em clientes (interceptado, nada vai ao banc
   await page.evaluate(() => openModal());
   await page.fill('#f-nome', 'Cliente Novo');
   await page.evaluate(() => saveClient());
-  await expect.poll(() => rede.escritas.filter(e => e.tabela === 'clientes').length).toBeGreaterThan(0);
-  const w = rede.escritas.find(e => e.tabela === 'clientes');
+  await expect.poll(() => rede.escritas.filter(e => e.tabela === 'clientes' && e.metodo === 'POST').length).toBeGreaterThan(0);
+  const w = rede.escritas.find(e => e.tabela === 'clientes' && e.metodo === 'POST');
   expect(w.metodo).toBe('POST');
   expect(w.query).toContain('on_conflict=id');
   const corpo = Array.isArray(w.corpo) ? w.corpo[0] : w.corpo;
@@ -48,7 +50,7 @@ test('salvar cliente sem nome: comportamento ATUAL e um erro (atribuicao a const
   await page.fill('#f-nome', '');
   await page.evaluate(() => { saveClient().catch(e => window.__erroSalvar = String(e.message)); });
   await expect.poll(() => page.evaluate(() => window.__erroSalvar || '')).toMatch(/constant|const/i);
-  expect(rede.escritas.filter(e => e.tabela === 'clientes')).toEqual([]);
+  expect(rede.escritas.filter(e => e.tabela === 'clientes' && e.metodo === 'POST')).toEqual([]);
 });
 
 test('excluir cliente usa delete filtrado por id em clientes', async ({ page }) => {
@@ -64,5 +66,14 @@ test('dashboard conta os clientes por status', async ({ page }) => {
   await abrir(page);
   await page.evaluate(() => goTo('dashboard'));
   const txt = (await page.locator('#dash-stats').innerText()).replace(/\s+/g, ' ').toUpperCase();
-  expect(txt).toBe('2 TOTAL 1 NOVO LEAD 0 ATENDIMENTO 1 EM PROPOSTA 0 FECHADAS 0 PERDIDOS');
+  expect(txt).toBe('4 TOTAL 1 NOVO LEAD 1 ATENDIMENTO 2 EM PROPOSTA 0 FECHADAS 0 PERDIDOS');
+});
+
+test('status antigo "Ajustes de viabilidade" vira "Em Proposta" na tela e e gravado como update em clientes', async ({ page }) => {
+  const rede = await abrir(page);
+  expect(await page.evaluate(() => DB.find(x => x.id === 'c4').status)).toBe('Em Proposta');
+  await expect.poll(() => rede.escritas.filter(e => e.tabela === 'clientes' && e.metodo === 'PATCH').length).toBe(1);
+  const w = rede.escritas.find(e => e.metodo === 'PATCH');
+  expect(w.corpo).toEqual({ status: 'Em Proposta' });
+  expect(decodeURIComponent(w.query)).toContain('id=eq.c4');
 });
