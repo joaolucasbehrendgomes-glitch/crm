@@ -3,11 +3,12 @@ import { S } from './estado.js';
 import { _sb } from './config.js';
 import { closeSidebar, showToast } from './utilidades.js';
 import { atualizarUserBadge, buildSessFromProfile, closeUserMenu } from './login.js';
+import { tabelaDadosFinanceiros, tabelaLogAtividades, tabelaProfiles } from './tabelas.js';
 
  // id do registro em dados_financeiros do usuário logado (null = ainda não existe)
 
 export async function loadUsuarios() {
-  const { data, error } = await _sb.from('profiles').select('*').order('created_at', { ascending: true });
+  const { data, error } = await tabelaProfiles().select('*').order('created_at', { ascending: true });
   if(error) { console.error('loadUsuarios:', error.message); return; }
   S._usuarios = data || [];
   renderUsuarios();
@@ -43,7 +44,7 @@ export function renderUsuarios() {
 export async function renderLog() {
   const el = document.getElementById('log-list');
   if(!el) return;
-  const { data, error } = await _sb.from('log_atividades').select('*').order('created_at', { ascending: false }).limit(30);
+  const { data, error } = await tabelaLogAtividades().select('*').order('created_at', { ascending: false }).limit(30);
   if(error) { el.innerHTML = '<div style="color:var(--text3);padding:12px 0">Erro ao carregar atividades.</div>'; return; }
   if(!data?.length) { el.innerHTML = '<div style="color:var(--text3);padding:12px 0">Nenhuma atividade registrada.</div>'; return; }
   el.innerHTML = data.map(l => {
@@ -57,7 +58,7 @@ export async function renderLog() {
 
 export async function registrarLog(acao, detalhe) {
   if(!S.currentUser) return;
-  const { error } = await _sb.from('log_atividades').insert({
+  const { error } = await tabelaLogAtividades().insert({
     id: crypto.randomUUID(),
     user_id: S.currentUser.id,
     acao,
@@ -120,7 +121,7 @@ export async function salvarUsuario() {
     permissoes,
   };
 
-  const { data, error } = await _sb.from('profiles').update(payload).eq('id', id).select().single();
+  const { data, error } = await tabelaProfiles().update(payload).eq('id', id).select().single();
   if(error || !data) {
     showToast('❌ Alteração não salva: '+(error?.message||'sem resposta'),'error');
     await loadUsuarios();
@@ -134,7 +135,7 @@ export async function salvarUsuario() {
 }
 
 export async function toggleUsuarioAtivo(id, ativo) {
-  const { error } = await _sb.from('profiles').update({ ativo }).eq('id', id);
+  const { error } = await tabelaProfiles().update({ ativo }).eq('id', id);
   if(error) { showToast('❌ Erro ao alterar status: '+error.message,'error'); return; }
   await registrarLog('usuario', `${ativo ? 'Ativou' : 'Desativou'} usuário ID ${id}`);
   await loadUsuarios();
@@ -147,7 +148,7 @@ export async function openModalPerfil() {
   if(!S.currentUser || !S.currentProfile) return;
 
   // Carregar dados financeiros (maybeSingle: null se não existir, sem erro)
-  const { data: fin } = await _sb.from('dados_financeiros').select('*').eq('user_id', S.currentUser.id).maybeSingle();
+  const { data: fin } = await tabelaDadosFinanceiros().select('*').eq('user_id', S.currentUser.id).maybeSingle();
   S._finDataId = fin?.id || null;
 
   const el = document.getElementById('perfil-content');
@@ -207,8 +208,7 @@ export async function salvarPerfil() {
   if(senha && senha.length < 6) { showToast('Senha deve ter ao menos 6 caracteres','error'); return; }
 
   // Atualizar profile no banco
-  const { data: updatedProfile, error: profErr } = await _sb
-    .from('profiles')
+  const { data: updatedProfile, error: profErr } = await tabelaProfiles()
     .update({ nome, telefone: tel||null, telegram_chat_id: telegram })
     .eq('id', S.currentUser.id)
     .select()
@@ -233,10 +233,10 @@ export async function salvarPerfil() {
     updated_at:  new Date().toISOString(),
   };
   if(S._finDataId) {
-    const { error: finErr } = await _sb.from('dados_financeiros').update(finPayload).eq('id', S._finDataId);
+    const { error: finErr } = await tabelaDadosFinanceiros().update(finPayload).eq('id', S._finDataId);
     if(finErr) { showToast('❌ Erro ao salvar dados financeiros: '+finErr.message,'error'); return; }
   } else {
-    const { data: newFin, error: finErr } = await _sb.from('dados_financeiros')
+    const { data: newFin, error: finErr } = await tabelaDadosFinanceiros()
       .insert({ id: crypto.randomUUID(), ...finPayload })
       .select('id').single();
     if(finErr) { showToast('❌ Erro ao salvar dados financeiros: '+finErr.message,'error'); return; }

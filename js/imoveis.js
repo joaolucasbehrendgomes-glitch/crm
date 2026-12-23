@@ -1,7 +1,8 @@
 // Sala: imoveis. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { _sb } from './config.js';
+
 import { avClr, showConfirm, showToast } from './utilidades.js';
+import { tabelaImoveis } from './tabelas.js';
 
 
 
@@ -131,13 +132,13 @@ export const sbSaveImovel = async (im) => {
     obs: im.obs||null,
     created_at: im.createdAt||new Date().toISOString()
   };
-  const { error } = await _sb.from('imoveis').upsert(payload, { onConflict: 'id' });
+  const { error } = await tabelaImoveis().upsert(payload, { onConflict: 'id' });
   if(error) { console.error('sbSaveImovel:', error.message); return error; }
   return null;
 };
 
 export const sbDeleteImovel = async (id) => {
-  const { data, error } = await _sb.from('imoveis').delete().eq('id', id).select('id');
+  const { data, error } = await tabelaImoveis().delete().eq('id', id).select('id');
   if(error) { console.error('sbDeleteImovel:', error.message); return error; }
   if(!data || data.length === 0) return { message: 'sem permissão para excluir este imóvel, ou ele já não existe' };
   return null;
@@ -148,7 +149,7 @@ export const podeEditarImovel = im => !!S.currentUser && !!im &&
   (im.userId === S.currentUser.id || S.currentProfile?.nivel === 'admin');
 
 export async function loadImoveis() {
-  const { data, error } = await _sb.from('imoveis').select('*').order('created_at', { ascending: false });
+  const { data, error } = await tabelaImoveis().select('*').order('created_at', { ascending: false });
   if(!error && data) {
     S.IMOVEIS = data.map(r => ({
       id: r.id, nome: r.nome||'', tipo: r.tipo||'', unidade: r.unidade||'',

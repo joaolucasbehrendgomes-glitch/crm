@@ -1,12 +1,13 @@
 // Sala: clientes. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { SB_KEY, SB_URL, _sb } from './config.js';
+import { SB_KEY, SB_URL } from './config.js';
 import { avClr, bCl, bGr, bPot, bPr, bSt, buildWA, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, showConfirm, showToast } from './utilidades.js';
 import { renderDash } from './painel.js';
 import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
 import { renderDests } from './email.js';
 import { loadImoveis, renderMatches } from './imoveis.js';
 import { HIST_TYPES, renderInteractions, renderNotes } from './atendimento.js';
+import { tabelaClientes, tabelaVisitas } from './tabelas.js';
 
 
 
@@ -62,14 +63,14 @@ export const toSB = c => ({
 
 // ======= SUPABASE CRUD =======
 export const sbSaveClient = async (c) => {
-  const { error } = await _sb.from('clientes').upsert(toSB(c), { onConflict: 'id' });
+  const { error } = await tabelaClientes().upsert(toSB(c), { onConflict: 'id' });
   if(error) { console.error('sbSaveClient:', error.message); S.sbOnline=false; if(typeof atualizarIndicador==='function') atualizarIndicador(); return error; }
   S.sbOnline=true; if(typeof atualizarIndicador==='function') atualizarIndicador();
   return null;
 };
 
 export const sbDeleteClient = async (id) => {
-  const { error } = await _sb.from('clientes').delete().eq('id', id);
+  const { error } = await tabelaClientes().delete().eq('id', id);
   if(error) console.error('sbDeleteClient:', error.message);
 };
 
@@ -154,8 +155,8 @@ export function atualizarIndicador() {
 export async function initData() {
   try {
     const [{ data: cls, error: clsErr }, { data: vis, error: visErr }] = await Promise.all([
-      _sb.from('clientes').select('*').order('created_at', { ascending: true }),
-      _sb.from('visitas').select('*').order('created_at', { ascending: true })
+      tabelaClientes().select('*').order('created_at', { ascending: true }),
+      tabelaVisitas().select('*').order('created_at', { ascending: true })
     ]);
 
     if(clsErr) throw clsErr;
@@ -169,7 +170,7 @@ export async function initData() {
     if(legacyClients.length > 0) {
       legacyClients.forEach(c => { c.status = 'Em Proposta'; });
       Promise.all(legacyClients.map(c =>
-        _sb.from('clientes').update({ status: 'Em Proposta' }).eq('id', c.id)
+        tabelaClientes().update({ status: 'Em Proposta' }).eq('id', c.id)
       )).catch(() => {});
     }
 

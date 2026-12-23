@@ -3,13 +3,14 @@ import { S } from './estado.js';
 import { _sb } from './config.js';
 import { registrarLog } from './admin.js';
 import { atualizarIndicador, initData } from './clientes.js';
+import { tabelaProfiles } from './tabelas.js';
 
 
 
 // Busca o profile do usuário autenticado
 export async function loadProfile(userId) {
   try {
-    const { data, error } = await _sb.from('profiles').select('*').eq('id', userId).single();
+    const { data, error } = await tabelaProfiles().select('*').eq('id', userId).single();
     if(error) { console.error('loadProfile:', error.message); return null; }
     return data;
   } catch(e) { console.error('loadProfile:', e); return null; }

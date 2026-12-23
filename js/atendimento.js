@@ -1,7 +1,8 @@
 // Sala: atendimento. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { _sb } from './config.js';
+
 import { showToast } from './utilidades.js';
+import { tabelaInteracoes, tabelaNotas } from './tabelas.js';
 
 
 
@@ -18,14 +19,14 @@ export const HIST_TYPES = [
 export const interactionFromDB = row => ({ id: row.id, type: row.tipo, note: row.nota || '', date: row.created_at });
 
 export const getInteractions = async (clientId) => {
-  const { data, error } = await _sb.from('interacoes').select('*').eq('cliente_id', clientId).order('created_at', { ascending: false });
+  const { data, error } = await tabelaInteracoes().select('*').eq('cliente_id', clientId).order('created_at', { ascending: false });
   if(error) { console.error('getInteractions:', error.message); return []; }
   return (data || []).map(interactionFromDB);
 };
 
 export const saveInteraction = async (clientId, type, note) => {
   const now = new Date().toISOString();
-  const { data, error } = await _sb.from('interacoes').insert({
+  const { data, error } = await tabelaInteracoes().insert({
     id: crypto.randomUUID(),
     user_id: S.currentUser.id,
     cliente_id: clientId,
@@ -41,7 +42,7 @@ export const saveInteraction = async (clientId, type, note) => {
 };
 
 export const deleteInteraction = async (clientId, itemId) => {
-  const { error } = await _sb.from('interacoes').delete().eq('id', itemId);
+  const { error } = await tabelaInteracoes().delete().eq('id', itemId);
   if(error) { console.error('deleteInteraction:', error.message); return error; }
   return null;
 };
@@ -117,13 +118,13 @@ export async function renderInteractions(clientId) {
 export const noteFromDB = row => ({ id: row.id, text: row.texto, date: row.created_at });
 
 export const getNotes = async (clientId) => {
-  const { data, error } = await _sb.from('notas').select('*').eq('cliente_id', clientId).order('created_at', { ascending: false });
+  const { data, error } = await tabelaNotas().select('*').eq('cliente_id', clientId).order('created_at', { ascending: false });
   if(error) { console.error('getNotes:', error.message); return []; }
   return (data || []).map(noteFromDB);
 };
 
 export const saveNote = async (clientId, text) => {
-  const { data, error } = await _sb.from('notas').insert({
+  const { data, error } = await tabelaNotas().insert({
     id: crypto.randomUUID(),
     user_id: S.currentUser.id,
     cliente_id: clientId,
@@ -135,7 +136,7 @@ export const saveNote = async (clientId, text) => {
 };
 
 export const deleteNote = async (clientId, noteId) => {
-  const { error } = await _sb.from('notas').delete().eq('id', noteId);
+  const { error } = await tabelaNotas().delete().eq('id', noteId);
   if(error) { console.error('deleteNote:', error.message); return error; }
   return null;
 };

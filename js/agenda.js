@@ -1,7 +1,8 @@
 // Sala: agenda. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { _sb } from './config.js';
+
 import { buildWA, showConfirm, showToast } from './utilidades.js';
+import { tabelaVisitas } from './tabelas.js';
 
 
 
@@ -28,13 +29,13 @@ export const visFromSB = row => ({
 });
 
 export const sbSaveVis = async (v) => {
-  const { error } = await _sb.from('visitas').upsert(visToSB(v), { onConflict: 'id' });
+  const { error } = await tabelaVisitas().upsert(visToSB(v), { onConflict: 'id' });
   if(error) { console.error('sbSaveVis:', error.message); return error; }
   return null;
 };
 
 export const sbDeleteVis = async (id) => {
-  const { error } = await _sb.from('visitas').delete().eq('id', id);
+  const { error } = await tabelaVisitas().delete().eq('id', id);
   if(error) console.error('sbDeleteVis:', error.message);
 };
 
