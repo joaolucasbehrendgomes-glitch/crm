@@ -1,5 +1,6 @@
+// FERRAMENTA DE USO UNICO (ja foi usada; a tabela SALAS usa as linhas do index.html ORIGINAL, tools/index.antes-da-divisao.html).
 // Divide o <script> unico do index.html em modulos ES nativos (sem build).
-// Uso: node tools/dividir.js index.html.original saida/   (so grava na pasta de saida)
+// Uso: node tools/dividir.js tools/index.antes-da-divisao.html saida/   (so grava na pasta de saida)
 // Regras: nada de reescrever a logica. So (1) mover cada instrucao de nivel superior para o modulo da sua sala,
 // (2) trocar as variaveis `let` globais por propriedades de um objeto S (estado.js), (3) gerar import/export,
 // (4) expor tudo em window, como era antes, porque o HTML usa onclick="..." e os testes chamam funcoes pelo nome.

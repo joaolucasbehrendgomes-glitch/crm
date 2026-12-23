@@ -17,11 +17,17 @@ npm ci --ignore-scripts && npx playwright install chromium
 npx eslint js && npx playwright test
 ```
 
+## Provar que os testes valem para o ANTES
+`bash tools/rodar-original.sh` copia os testes para uma pasta temporária com o `index.html` original e roda a suíte lá (deve dar 24 passados, igual aos módulos).
+
 ## Comportamentos que já eram assim (mantidos de propósito, cobertos por teste)
 - Salvar cliente sem nome lança erro (`nome` é `const` e é reatribuído) e nada é gravado.
-- `initials('Maria da Silva')` devolve `MD` (duas primeiras palavras).
+- `initials("Maria da Silva")` devolve `MD` (duas primeiras palavras); coberto em `tests/40-agenda-e-utilidades.spec.js`.
 - A janela `window` continua com todas as funções e variáveis de antes (o HTML usa `onclick="..."`).
 
 ## Limites conhecidos
 - O teste de "ping" a cada 15 s (`fetch` direto em `/rest/v1/clientes`) não passa por `tabelaClientes()`, então o grafo não o mostra.
 - Os testes não cobrem tudo (e-mail em massa, exportar Excel/PDF, PWA, admin de usuários): o que não tem teste não está protegido.
+
+## Observação
+- O site real carrega `supabase-js@2` solto do CDN; os testes usam a 2.121.0 fixa.
