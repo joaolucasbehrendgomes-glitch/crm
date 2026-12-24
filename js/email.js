@@ -1,6 +1,6 @@
 // Sala: email. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { showToast } from './utilidades.js';
+import { escObj, showToast } from './utilidades.js';
 
 
 
@@ -81,10 +81,11 @@ export function initEmail() {
 
 // Sincronizar leads do CRM
 export function em2SyncCRM() {
+  const antes = new Map(S.em2Contacts.crm.map(c => [c.id, c.checked]));
   S.em2Contacts.crm = S.DB.filter(c => c.email).map(c => ({
     id: 'crm_' + c.id, nome: c.nome || '', email: c.email,
     imovel: c.imovelAtual || '', local: c.local || '',
-    link: '', src: 'crm', checked: true
+    link: '', src: 'crm', checked: antes.get('crm_' + c.id) ?? true
   }));
 }
 
@@ -100,7 +101,7 @@ export function em2RenderList(src) {
   }
   const srcLabel = { crm: 'CRM', csv: 'CSV', manual: 'Manual' };
   const srcClass = { crm: 'em2-src-crm', csv: 'em2-src-csv', manual: 'em2-src-manual' };
-  el.innerHTML = items.map((c, i) => `
+  el.innerHTML = items.map(escObj).map((c, i) => `
     <div class="em2-contact-item">
       <input type="checkbox" id="em2cb-${c.id}" ${c.checked ? 'checked' : ''} onchange="em2Toggle('${src}',${i})">
       <div class="em2-contact-name">${c.nome || '—'}</div>
@@ -133,7 +134,14 @@ export function em2UpdateCount() {
 }
 
 export function em2GetSelected() {
-  return [...S.em2Contacts.crm, ...S.em2Contacts.csv, ...S.em2Contacts.manual].filter(c => c.checked);
+  const vistos = new Set();
+  return [...S.em2Contacts.crm, ...S.em2Contacts.csv, ...S.em2Contacts.manual].filter(c => {
+    if(!c.checked) return false;
+    const k = (c.email || '').trim().toLowerCase();
+    if(k && vistos.has(k)) return false;
+    if(k) vistos.add(k);
+    return true;
+  });
 }
 
 export function em2SelAll(v) {
@@ -197,7 +205,7 @@ export function em2UpdatePrevSel() {
   const all = em2GetSelected();
   const cur = sel.value;
   sel.innerHTML = '<option value="">Selecione para visualizar...</option>' +
-    all.map(c => `<option value="${c.id}">${c.nome || c.email} — ${c.email}</option>`).join('');
+    all.map(escObj).map(c => `<option value="${c.id}">${c.nome || c.email} — ${c.email}</option>`).join('');
   if(cur) sel.value = cur;
   em2UpdatePreview();
 }

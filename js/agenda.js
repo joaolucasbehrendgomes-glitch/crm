@@ -1,7 +1,7 @@
 // Sala: agenda. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 
-import { buildWA, showConfirm, showToast } from './utilidades.js';
+import { buildWA, escObj, showConfirm, showToast } from './utilidades.js';
 import { tabelaVisitas } from './tabelas.js';
 
 
@@ -43,8 +43,8 @@ export const sbDeleteVis = async (id) => {
 export function renderCliSel(){
   const sel=document.getElementById('v-cliente');
   const pdest=document.getElementById('preview-dest');
-  if(sel) sel.innerHTML='<option value="">Selecione...</option>'+S.DB.map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
-  if(pdest) pdest.innerHTML='<option value="">Selecione...</option>'+S.DB.filter(c=>c.email).map(c=>`<option value="${c.id}">${c.nome} — ${c.email}</option>`).join('');
+  if(sel) sel.innerHTML='<option value="">Selecione...</option>'+S.DB.map(escObj).map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
+  if(pdest) pdest.innerHTML='<option value="">Selecione...</option>'+S.DB.filter(c=>c.email).map(escObj).map(c=>`<option value="${c.id}">${c.nome} — ${c.email}</option>`).join('');
 }
 
 export function agendarVisita(){
@@ -85,15 +85,16 @@ export function renderVisitas(){
     const hora=dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
     const c=S.DB.find(x=>x.id===v.clienteId);
     const wl=c?buildWA(c.telefone):null;
+    const h=escObj(v);
     const gt=encodeURIComponent(`Visita: ${v.clienteNome}${v.imovel?' — '+v.imovel:''}`);
     const gd=dt.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
     const ge=new Date(dt.getTime()+3600000).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
     return`<div class="vit">
       <div class="vdate"><div class="vday">${dia}</div><div class="vmon">${mes}</div></div>
       <div class="vinfo">
-        <div class="vname">${v.clienteNome} · ${hora}</div>
-        <div class="vsub">🏠 ${v.imovel||'—'}${v.endereco?' · 📍'+v.endereco:''}</div>
-        ${v.obs?`<div class="vobs">${v.obs}</div>`:''}
+        <div class="vname">${h.clienteNome} · ${hora}</div>
+        <div class="vsub">🏠 ${h.imovel||'—'}${h.endereco?' · 📍'+h.endereco:''}</div>
+        ${h.obs?`<div class="vobs">${h.obs}</div>`:''}
         <div class="vlinks">
           <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${gt}&dates=${gd}/${ge}" target="_blank" class="vgcal">📅 Google Calendar</a>
           ${wl?`<a href="${wl}" target="_blank" class="wa-pill" style="font-size:10px;padding:3px 7px">💬 WA</a>`:''}

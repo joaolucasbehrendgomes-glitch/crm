@@ -1,7 +1,7 @@
 // Sala: atendimento. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 
-import { showToast } from './utilidades.js';
+import { esc, showToast } from './utilidades.js';
 import { tabelaInteracoes, tabelaNotas } from './tabelas.js';
 
 
@@ -107,7 +107,7 @@ export async function renderInteractions(clientId) {
           <span class="hist-type-lbl" style="color:${t.color}">${t.label.split(' ').slice(1).join(' ')}</span>
           <span class="hist-date">${dateStr}</span>
         </div>
-        ${item.note ? `<div class="hist-note">${item.note.replace(/\n/g,'<br>')}</div>` : ''}
+        ${item.note ? `<div class="hist-note">${esc(item.note).replace(/\n/g,'<br>')}</div>` : ''}
       </div>
       <button class="hist-del-btn" onclick="removeInteraction('${clientId}','${item.id}')">✕</button>
     </div>`;
@@ -161,7 +161,7 @@ export async function renderNotes(clientId) {
         <span class="nota-item-date">📝 ${fmtNoteDate(n.date)}</span>
         <button class="nota-item-del" onclick="removeNote('${clientId}','${n.id}')">✕</button>
       </div>
-      <div class="nota-item-text">${n.text.replace(/\n/g,'<br>')}</div>
+      <div class="nota-item-text">${esc(n.text).replace(/\n/g,'<br>')}</div>
     </div>
   `).join('');
 }

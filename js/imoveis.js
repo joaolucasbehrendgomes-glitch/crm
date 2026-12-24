@@ -1,13 +1,35 @@
 // Sala: imoveis. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 
-import { avClr, showConfirm, showToast } from './utilidades.js';
+import { avClr, escObj, showConfirm, showToast } from './utilidades.js';
 import { tabelaImoveis } from './tabelas.js';
 
 
 
 
 // ======= MATCHING LEAD ↔ IMÓVEL =======
+
+// Valor escrito do jeito brasileiro: "R$ 1.400.000,00", "1 500 000", "800 mil", "800k", "1,5M", "1 milhão e meio".
+// Campo livre pode ter outros numeros (apto, codigo): vale o maior entre os marcados com R$ ou mil/milhao; sem marca, o maior.
+export function parseVal(s) {
+  const texto = String(s)
+    .replace(/(?<![\d.,A-Za-z])\d{1,3}(?:[ \u00a0]\d{3})+(?!\d|\.\d)/g, m => m.replace(/\s/g,''))
+    .replace(/(?<![\d.,])(\d{1,2}(?:[.,]\d+)?)M(?![A-Za-z0-9²])/g, '$1 milhão')   // so M maiusculo: "120 m" e metro
+    .toLowerCase();
+  const achados = [...texto.matchAll(/(r\$\s*)?(\d[\d.,]*)(?:\s*(?:(milh[aãoõ]+e?s?|mi(?![a-z]))(?:\s+e\s+(?:(meio)|(\d{1,3})\s*mil(?![a-z])))?|(mil(?![a-z])|k(?![a-z]))))?/g)];
+  const nums = achados.map(([, rs, bruto, grande, meio, milhares, pequeno]) => {
+    const sufixo = grande || pequeno;
+    let t = bruto.replace(/[.,]+$/,'');
+    if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g,'').replace(',','.');
+    else if(/^\d{1,3}(,\d{3}){2,}$/.test(t)) t = t.replace(/,/g,'');
+    else t = t.replace(',','.');
+    const vezes = !sufixo ? 1 : (sufixo === 'mil' || sufixo === 'k') ? 1e3 : 1e6;
+    return { v: parseFloat(t) * vezes + (meio ? vezes/2 : 0) + (milhares ? milhares*1e3 : 0), marcado: !!(rs || sufixo) || /^\d{1,3}(\.\d{3}){2,}/.test(bruto) };
+  }).filter(n => !isNaN(n.v));
+  const marcados = nums.filter(n => n.marcado);
+  const uso = (marcados.length ? marcados : nums).map(n => n.v);
+  return uso.length ? Math.max(...uso) : null;
+}
 
 export function calcMatch(lead, imovel) {
   let score = 0;
@@ -34,10 +56,6 @@ export function calcMatch(lead, imovel) {
 
   // --- Valor ---
   if(lead.imovelAtual && imovel.valor) {
-    const parseVal = s => {
-      const n = parseFloat(String(s).replace(/[^\d,\.]/g,'').replace(',','.'));
-      return isNaN(n) ? null : n;
-    };
     const vLead = parseVal(lead.imovelAtual);
     const vIm   = parseVal(imovel.valor);
     if(vLead && vIm) {
@@ -87,7 +105,8 @@ export function renderMatches(clientId) {
     return;
   }
 
-  container.innerHTML = scored.map(({ im, score, reasons }) => {
+  container.innerHTML = scored.map(({ im: bruto, score, reasons }) => {
+    const im = escObj(bruto);
     const scoreColor = score >= 70 ? 'var(--green)' : score >= 40 ? 'var(--amber)' : 'var(--text3)';
     return `<div class="match-card" onclick="goTo('imoveis')">
       <div class="match-card-icon">🏠</div>
@@ -174,8 +193,9 @@ export function renderImoveis() {
     return;
   }
   document.getElementById('im-count').textContent = `${S.IMOVEIS.length} imóvel(eis)`;
-  document.getElementById('im-list').innerHTML = S.IMOVEIS.map(im => {
-    const av = avClr(im.nome||'?');
+  document.getElementById('im-list').innerHTML = S.IMOVEIS.map(bruto => {
+    const im = escObj(bruto);
+    const av = avClr(bruto.nome||'?');
     return `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;gap:12px;align-items:flex-start">
       <div style="width:42px;height:42px;border-radius:10px;background:${av}20;color:${av};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🏠</div>
       <div style="flex:1;min-width:0">
@@ -297,4 +317,4 @@ export async function deleteImovel(id) {
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel });
+Object.assign(window, { parseVal, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel });

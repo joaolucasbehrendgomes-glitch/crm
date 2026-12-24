@@ -1,6 +1,6 @@
 // Sala: painel. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { avClr, buildWA, calcPrio, calcScore, getDias, initials, sc2c } from './utilidades.js';
+import { avClr, buildWA, esc, escObj, calcPrio, calcScore, getDias, initials, sc2c } from './utilidades.js';
 
 
 
@@ -70,7 +70,7 @@ export function renderDash(){
   const el=document.getElementById('dash-atacar');
   if(!atacar.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Nenhum lead para atacar 🎉</div>';return;}
   atacar.sort((a,b)=>b.sc-a.sc);
-  el.innerHTML=atacar.map(c=>{const av=avClr(c.nome),scc=sc2c(c.sc),wl=buildWA(c.telefone);return`<div class="ait"><div class="ait-av" style="background:${av}20;color:${av}">${initials(c.nome)}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${c.status} · ${c.local||'—'} · ${c.d}d sem atualizar</div></div><div class="ait-right"><span style="color:${scc};font-weight:700;font-size:15px">${c.sc}</span>${wl?`<a href="${wl}" target="_blank" class="wa-pill">💬 WA</a>`:''}</div></div>`;}).join('');
+  el.innerHTML=atacar.map(raw=>{const c=escObj(raw),av=avClr(raw.nome),scc=sc2c(c.sc),wl=buildWA(raw.telefone);return`<div class="ait"><div class="ait-av" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${c.status} · ${c.local||'—'} · ${c.d}d sem atualizar</div></div><div class="ait-right"><span style="color:${scc};font-weight:700;font-size:15px">${c.sc}</span>${wl?`<a href="${wl}" target="_blank" class="wa-pill">💬 WA</a>`:''}</div></div>`;}).join('');
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.

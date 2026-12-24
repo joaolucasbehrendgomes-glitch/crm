@@ -42,15 +42,13 @@ test('salvar cliente novo faz upsert em clientes (interceptado, nada vai ao banc
   expect(corpo.nome).toBe('Cliente Novo');
 });
 
-test('salvar cliente sem nome: comportamento ATUAL e um erro (atribuicao a const) e nada e gravado', async ({ page }) => {
+test('salvar cliente sem nome grava como "Lead sem nome"', async ({ page }) => {
   const rede = await abrir(page);
-  const erros = [];
-  page.on('pageerror', e => erros.push(String(e.message)));
   await page.evaluate(() => openModal());
   await page.fill('#f-nome', '');
-  await page.evaluate(() => { saveClient().catch(e => window.__erroSalvar = String(e.message)); });
-  await expect.poll(() => page.evaluate(() => window.__erroSalvar || '')).toMatch(/constant|const/i);
-  expect(rede.escritas.filter(e => e.tabela === 'clientes' && e.metodo === 'POST')).toEqual([]);
+  await page.evaluate(() => saveClient());
+  const w = rede.escritas.find(e => e.tabela === 'clientes' && e.metodo === 'POST');
+  expect([].concat(w.corpo)[0].nome).toBe('Lead sem nome');
 });
 
 test('excluir cliente usa delete filtrado por id em clientes', async ({ page }) => {

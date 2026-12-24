@@ -1,7 +1,7 @@
 // Sala: admin. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 import { _sb } from './config.js';
-import { closeSidebar, showToast } from './utilidades.js';
+import { closeSidebar, esc, escObj, showToast } from './utilidades.js';
 import { atualizarUserBadge, buildSessFromProfile, closeUserMenu } from './login.js';
 import { tabelaDadosFinanceiros, tabelaLogAtividades, tabelaProfiles } from './tabelas.js';
 
@@ -23,7 +23,7 @@ export function renderUsuarios() {
   const ativos = S._usuarios.filter(u => u.ativo);
   if(count) count.textContent = `${ativos.length} usuário(s) ativo(s) · ${S._usuarios.length} total`;
 
-  tbody.innerHTML = S._usuarios.map(u => {
+  tbody.innerHTML = S._usuarios.map(escObj).map(u => {
     const nivelBadge = `<span class="nivel-badge nivel-${u.nivel}">${u.nivel}</span>`;
     const statusBadge = u.ativo
       ? '<span style="color:#4ade80;font-size:11px">● Ativo</span>'
@@ -51,7 +51,7 @@ export async function renderLog() {
     const dt = new Date(l.created_at).toLocaleString('pt-BR');
     return `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:baseline">
       <span style="font-size:11px;color:var(--text3);min-width:130px">${dt}</span>
-      <span style="color:var(--text2)">${l.detalhe||l.acao}</span>
+      <span style="color:var(--text2)">${esc(l.detalhe||l.acao)}</span>
     </div>`;
   }).join('');
 }
@@ -152,21 +152,22 @@ export async function openModalPerfil() {
   S._finDataId = fin?.id || null;
 
   const el = document.getElementById('perfil-content');
+  const p = escObj(S.currentProfile), f = escObj(fin);
   el.innerHTML = `
     <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
-      <div class="perfil-avatar">${S.currentProfile.nome.charAt(0).toUpperCase()}</div>
+      <div class="perfil-avatar">${esc(S.currentProfile.nome.charAt(0).toUpperCase())}</div>
       <div>
-        <div style="font-weight:700;font-size:16px">${S.currentProfile.nome}</div>
-        <div style="font-size:12px;color:var(--text3)">${S.currentProfile.nivel} · ${S.currentProfile.creci||'—'}</div>
+        <div style="font-weight:700;font-size:16px">${p.nome}</div>
+        <div style="font-size:12px;color:var(--text3)">${p.nivel} · ${p.creci||'—'}</div>
       </div>
     </div>
-    <div class="login-field"><label>Nome</label><input type="text" id="perf-nome" value="${S.currentProfile.nome}"></div>
-    <div class="login-field"><label>E-mail (somente leitura)</label><input type="email" id="perf-email" value="${S.currentUser.email||''}" readonly style="opacity:.6;cursor:default"></div>
-    <div class="login-field"><label>Telefone</label><input type="text" id="perf-tel" value="${S.currentProfile.telefone||''}"></div>
+    <div class="login-field"><label>Nome</label><input type="text" id="perf-nome" value="${p.nome}"></div>
+    <div class="login-field"><label>E-mail (somente leitura)</label><input type="email" id="perf-email" value="${esc(S.currentUser.email||'')}" readonly style="opacity:.6;cursor:default"></div>
+    <div class="login-field"><label>Telefone</label><input type="text" id="perf-tel" value="${p.telefone||''}"></div>
     <div class="login-field"><label>Nova senha (deixe em branco para manter)</label><input type="password" id="perf-senha" placeholder="Mínimo 6 caracteres"></div>
     <div style="margin-top:16px;padding:14px;background:var(--bg3);border-radius:10px;border:1px solid var(--border)">
       <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:8px">📱 Vincular Telegram</div>
-      <div class="login-field" style="margin-bottom:8px"><label>Telegram Chat ID</label><input type="text" id="perf-telegram" value="${S.currentProfile.telegram_chat_id||''}" placeholder="Ex: 123456789"></div>
+      <div class="login-field" style="margin-bottom:8px"><label>Telegram Chat ID</label><input type="text" id="perf-telegram" value="${p.telegram_chat_id||''}" placeholder="Ex: 123456789"></div>
       <div style="font-size:11px;color:var(--text3);line-height:1.5">
         Para descobrir seu ID: abra o Telegram e mande <strong>/meuid</strong> para o bot do CRM. Cole o número aqui.
       </div>
@@ -176,18 +177,18 @@ export async function openModalPerfil() {
       <div class="form-row-2" style="margin-bottom:10px">
         <div class="login-field" style="margin:0"><label>Tipo de Pessoa</label>
           <select id="perf-tipopessoa" style="width:100%;padding:10px 14px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:inherit;outline:none">
-            <option value="Física" ${(fin?.tipo_pessoa||'Física')==='Física'?'selected':''}>Física</option>
-            <option value="Jurídica" ${fin?.tipo_pessoa==='Jurídica'?'selected':''}>Jurídica</option>
+            <option value="Física" ${(f?.tipo_pessoa||'Física')==='Física'?'selected':''}>Física</option>
+            <option value="Jurídica" ${f?.tipo_pessoa==='Jurídica'?'selected':''}>Jurídica</option>
           </select>
         </div>
-        <div class="login-field" style="margin:0"><label>CPF / CNPJ</label><input type="text" id="perf-cpfcnpj" value="${fin?.cpf_cnpj||''}" placeholder="000.000.000-00"></div>
+        <div class="login-field" style="margin:0"><label>CPF / CNPJ</label><input type="text" id="perf-cpfcnpj" value="${f?.cpf_cnpj||''}" placeholder="000.000.000-00"></div>
       </div>
-      <div class="login-field" style="margin-bottom:10px"><label>PIX</label><input type="text" id="perf-pix" value="${fin?.pix||''}" placeholder="CPF, e-mail ou telefone"></div>
+      <div class="login-field" style="margin-bottom:10px"><label>PIX</label><input type="text" id="perf-pix" value="${f?.pix||''}" placeholder="CPF, e-mail ou telefone"></div>
       <div class="form-row-2" style="margin-bottom:10px">
-        <div class="login-field" style="margin:0"><label>Banco</label><input type="text" id="perf-banco" value="${fin?.banco||''}" placeholder="Ex: Nubank"></div>
-        <div class="login-field" style="margin:0"><label>Agência</label><input type="text" id="perf-agencia" value="${fin?.agencia||''}" placeholder="0000"></div>
+        <div class="login-field" style="margin:0"><label>Banco</label><input type="text" id="perf-banco" value="${f?.banco||''}" placeholder="Ex: Nubank"></div>
+        <div class="login-field" style="margin:0"><label>Agência</label><input type="text" id="perf-agencia" value="${f?.agencia||''}" placeholder="0000"></div>
       </div>
-      <div class="login-field"><label>Conta Corrente</label><input type="text" id="perf-conta" value="${fin?.conta||''}" placeholder="00000-0"></div>
+      <div class="login-field"><label>Conta Corrente</label><input type="text" id="perf-conta" value="${f?.conta||''}" placeholder="00000-0"></div>
     </div>
   `;
   document.getElementById('modal-perfil').style.display = 'flex';

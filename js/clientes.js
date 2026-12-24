@@ -1,7 +1,7 @@
 // Sala: clientes. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 import { SB_KEY, SB_URL } from './config.js';
-import { avClr, bCl, bGr, bPot, bPr, bSt, buildWA, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, showConfirm, showToast } from './utilidades.js';
+import { avClr, bCl, bGr, bPot, bPr, bSt, buildWA, esc, escObj, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, showConfirm, showToast } from './utilidades.js';
 import { renderDash } from './painel.js';
 import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
 import { renderDests } from './email.js';
@@ -199,9 +199,10 @@ export async function initData() {
 export function renderA(){
   const rows=getRows();
   document.getElementById('fa-count').textContent=`${rows.length} cliente(s)`;
-  document.getElementById('fa-tbody').innerHTML=rows.map(c=>{
+  document.getElementById('fa-tbody').innerHTML=rows.map(raw=>{
+    const c=escObj(raw);
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d),ga=calcGarg(d);
-    const scc=sc2c(sc),wl=buildWA(c.telefone);
+    const scc=sc2c(sc),wl=buildWA(raw.telefone);
     return`<tr>
       <td style="font-weight:600;color:var(--text)">${c.nome}</td>
       <td><div style="font-family:monospace;font-size:11px;color:var(--text2)">${c.telefone||'—'}</div>${wl?`<a class="wa" href="${wl}" target="_blank">💬 WA</a>`:''}</td>
@@ -235,9 +236,10 @@ export function renderB(){
     const cards=rows.filter(c=>c.status===col.key);
     return`<div class="col ${col.cls}">
       <div class="col-hd"><div class="col-title">${col.label}</div><div class="col-cnt">${cards.length}</div></div>
-      <div class="col-body">${cards.map(c=>{
+      <div class="col-body">${cards.map(raw=>{
+        const c=escObj(raw);
         const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
-        const scc=sc2c(sc),wl=buildWA(c.telefone);
+        const scc=sc2c(sc),wl=buildWA(raw.telefone);
         const clCls={'🔥 Muito quente':'b-mquente','🔥 Quente':'b-quente','🟡 Morno':'b-morno','❄️ Frio':'b-frio'}[cl]||'';
         const prCls={'🔥 Atacar agora':'b-atacar','🟡 Acompanhar':'b-acomp'}[pr]||'';
         return`<div class="kcard" onclick="openModal('${c.id}')">
@@ -266,12 +268,13 @@ export function renderC(){
   document.getElementById('fc-count').textContent=rows.length;
   const body=document.getElementById('fc-list');
   if(!rows.length){body.innerHTML='<div style="padding:30px;text-align:center;color:var(--text3);font-size:13px">Nenhum cliente</div>';return;}
-  body.innerHTML=rows.map(c=>{
+  body.innerHTML=rows.map(raw=>{
+    const c=escObj(raw);
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
-    const scc=sc2c(sc),av=avClr(c.nome);
+    const scc=sc2c(sc),av=avClr(raw.nome);
     const clMap={'🔥 Muito quente':'ltag b-mquente','🔥 Quente':'ltag b-quente','🟡 Morno':'ltag b-morno','❄️ Frio':'ltag b-frio','🟢 Fechado':'ltag b-fechado','⚫ Perdido':'ltag b-perdido'};
     return`<div class="litem${S.activeClient===c.id?' sel':''}" onclick="selectClient('${c.id}')">
-      <div class="lav" style="background:${av}20;color:${av}">${initials(c.nome)}</div>
+      <div class="lav" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div>
       <div class="litem-main">
         <div class="litem-name">${c.nome}</div>
         <div class="litem-sub">🏠 ${c.imovelAtual||'—'} · 📍${c.local||'—'}</div>
@@ -298,14 +301,15 @@ export function renderAll(){
 // ======= DETAIL =======
 export function selectClient(id){
   S.activeClient=id; renderC();
-  const c=S.DB.find(x=>x.id===id); if(!c)return;
+  const raw=S.DB.find(x=>x.id===id); if(!raw)return;
+  const c=escObj(raw);
   const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d),ga=calcGarg(d);
-  const scc=sc2c(sc),av=avClr(c.nome),wl=buildWA(c.telefone);
+  const scc=sc2c(sc),av=avClr(raw.nome),wl=buildWA(raw.telefone);
   const chipH=(arr,col)=>arr.length?arr.map(v=>`<span class="ichip" style="background:${col}18;color:${col};border:1px solid ${col}30">${v}</span>`).join(''):'<span style="color:var(--text3);font-size:11px">Nenhum</span>';
   document.getElementById('detail-content').innerHTML=`
     <div class="detail-wrap">
       <div class="detail-hero">
-        <div class="detail-av" style="background:${av}20;color:${av}">${initials(c.nome)}</div>
+        <div class="detail-av" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div>
         <div style="flex:1;min-width:0">
           <div class="detail-name">${c.nome}</div>
           <div class="detail-meta">
@@ -431,9 +435,9 @@ export function openModal(id){
       document.getElementById('f-status').value=c.status||'';document.getElementById('f-pot').value=c.potencial||'';
       document.getElementById('f-momento').value=c.momento||'';document.getElementById('f-motivo').value=c.motivo||'';
       document.getElementById('f-objecao').value=c.objecao||'';document.getElementById('f-decisor').value=c.decisor||'';
-      (c.sinais||[]).forEach(v=>{const ch=document.querySelector(`#g-sinal [data-v="${v}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
-      (c.contatos||[]).forEach(v=>{const ch=document.querySelector(`#g-contato [data-v="${v}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
-      const lc=document.querySelector(`.lchip[data-v="${c.local}"]`);
+      (c.sinais||[]).forEach(v=>{const ch=document.querySelector(`#g-sinal [data-v="${CSS.escape(v)}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
+      (c.contatos||[]).forEach(v=>{const ch=document.querySelector(`#g-contato [data-v="${CSS.escape(v)}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
+      const lc=document.querySelector(`.lchip[data-v="${CSS.escape(c.local||'')}"]`);
       if(lc)lc.classList.add('on');
       else if(c.local){document.querySelector('.lchip[data-v="__outro__"]').classList.add('on');document.getElementById('local-outro').value=c.local;document.getElementById('local-outro').classList.add('show');}
       waPreview();computeAll();
@@ -457,8 +461,7 @@ export function computeAll(){
 }
 
 export async function saveClient(){
-  const nome=document.getElementById('f-nome').value.trim();
-  // eslint-disable-next-line no-const-assign -- erro que ja existia no site (nome vazio lanca TypeError); coberto pelo teste 20-clientes. Conserto e outra mudanca.
+  let nome=document.getElementById('f-nome').value.trim();
   if(!nome) nome = 'Lead sem nome';
   const now=new Date().toISOString();
   const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};

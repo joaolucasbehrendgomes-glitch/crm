@@ -8,6 +8,12 @@ import { renderAll } from './clientes.js';
 
 
 
+// ======= TEXTO SEGURO NA TELA =======
+// Todo dado digitado ou vindo de fora passa por aqui antes de entrar em HTML. Nunca gravar o resultado no banco.
+export const esc = v => typeof v === 'string' ? v.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])) : v;
+export const escObj = o => o ? Object.fromEntries(Object.entries(o).map(([k,v]) => [k, Array.isArray(v) ? v.map(esc) : esc(v)])) : o;
+export const semAcento = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+
 // ======= COMPUTED =======
 export const getDias = c => { const b=c.lastEdit||c.createdAt; return b?Math.floor((Date.now()-new Date(b))/86400000):0; };
 
@@ -43,7 +49,12 @@ export const calcPrio=(c,d)=>{
   return'🟡 Acompanhar';
 };
 export const calcGarg=d=>d>=40?'🚨 40+ dias':d>=30?'⚠️ 30+ dias':d>=15?'🟡 15+ dias':'✅ OK';
-export const buildWA=t=>{if(!t)return null;const c=t.replace(/[^0-9]/g,'');return c.length===13&&c.startsWith('55')?`https://wa.me/${c}`:c.length===11?`https://wa.me/55${c}`:null;};
+export const buildWA=t=>{
+  if(!t)return null;const c=t.replace(/[^0-9]/g,'');
+  if(/^\s*\+/.test(t)&&!c.startsWith('55'))return null;   // de outro pais: nao inventar 55 na frente
+  if((c.length===13||c.length===12)&&c.startsWith('55'))return`https://wa.me/${c}`;
+  return (c.length===11||c.length===10)&&!c.startsWith('0')?`https://wa.me/55${c}`:null;
+};
 export const sc2c=s=>s>=80?'#34d399':s>=60?'#fb923c':s>=35?'#fbbf24':'#60a5fa';
 export const initials=n=>(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
 export const avClr=n=>['#7c3aed','#0891b2','#059669','#d97706','#dc2626','#0284c7','#be185d'][(n||'').charCodeAt(0)%7];
@@ -59,7 +70,7 @@ export const bPot=v=>({'Forte':'b-forte','Médio':'b-medio','Fraco':'b-fraco'}[v
 export const getRows=()=>{
   const fS=S.filterStatus, fA=document.getElementById('fa-status')?.value||'', fC=document.getElementById('fa-classif')?.value||'', fP=document.getElementById('fa-prio')?.value||'';
   return S.DB.filter(c=>{
-    const ok=!S.searchQ||[c.nome,c.telefone,c.imovelAtual,c.imovelOrigem,c.local,c.obs].join(' ').toLowerCase().includes(S.searchQ);
+    const ok=!S.searchQ||semAcento([c.nome,c.telefone,c.imovelAtual,c.imovelOrigem,c.local,c.obs].join(' ')).includes(semAcento(S.searchQ));
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
     const _ativos = s => s!=='Perdido' && s!=='Venda Fechada';
     const fsMatch=(S.curLayout==='c')
@@ -217,7 +228,12 @@ export function exportExcel(tipo) {
   }
 
   const csv = rows.map(r =>
-    r.map(val => `"${String(val).replace(/"/g,'""')}"`).join(';')
+    r.map(val => {
+      // texto comecando com = + - @ viraria formula no Excel; telefone com + continua como esta
+      let s = String(val);
+      if(typeof val === 'string' && /^[=+\-@\t\r]/.test(s) && !/^\+[\d\s().-]+$/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g,'""')}"`;
+    }).join(';')
   ).join('\n');
 
   const bom = '\uFEFF'; // BOM para Excel reconhecer UTF-8
@@ -238,7 +254,8 @@ export function exportPDF(tipo) {
 
   if(tipo === 'clientes') {
     title = 'Lista de Clientes — ' + date;
-    const rows = S.DB.map(c => {
+    const rows = S.DB.map(raw => {
+      const c = escObj(raw);
       const d = getDias(c);
       const sc = calcScore({...c, diasSemAtualiz:d});
       const cl = calcClassif(c, sc);
@@ -263,7 +280,7 @@ export function exportPDF(tipo) {
 
   } else if(tipo === 'imoveis') {
     title = 'Portfólio de Imóveis — ' + date;
-    const rows = S.IMOVEIS.map(im => `<tr>
+    const rows = S.IMOVEIS.map(escObj).map(im => `<tr>
       <td><strong>${im.nome||'—'}</strong></td>
       <td>${im.tipo||'—'}</td>
       <td>${im.unidade||'—'}</td>
@@ -284,6 +301,7 @@ export function exportPDF(tipo) {
   }
 
   const win = window.open('', '_blank');
+  if(!win) { showToast('O navegador bloqueou a janela. Libere pop-ups para este site e tente de novo.', 'error'); return; }
   win.document.write(`<!DOCTYPE html><html><head>
     <meta charset="UTF-8">
     <title>${title}</title>
