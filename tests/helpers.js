@@ -13,7 +13,7 @@ function sessaoFalsa() {
 }
 
 /** tabelas: { clientes: [...], visitas: [...], ... }. logado: define a sessao no localStorage antes da pagina carregar. */
-async function preparar(page, { tabelas = {}, logado = true, loginOk = true, maxLinhas = 1000, falharNoOffset = null } = {}) {
+async function preparar(page, { tabelas = {}, logado = true, loginOk = true, maxLinhas = 1000, falharNoOffset = null, guardar = false } = {}) {
   const escritas = [];      // { metodo, tabela, corpo }
   const leituras = [];      // { tabela, query }
   const externas = [];      // pedidos bloqueados
@@ -53,7 +53,9 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
         }
         if (m === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
         let corpo = null; try { corpo = route.request().postDataJSON(); } catch (e) { corpo = route.request().postData(); }
-        escritas.push({ metodo: m, tabela, corpo, query: url.search });
+        escritas.push({ metodo: m, tabela, corpo, query: url.search, caminho: url.pathname });
+        // guardar: o que for inserido passa a ser lido depois, como num banco
+        if (guardar && m === 'POST' && corpo) (tabelas[tabela] = tabelas[tabela] || []).push(...[].concat(corpo));
         return route.fulfill({ status: m === 'DELETE' ? 204 : 201, contentType: 'application/json', json: Array.isArray(corpo) ? corpo : (corpo ? [corpo] : []) });
       }
       externas.push('supabase-nao-previsto ' + m + ' ' + url.pathname);

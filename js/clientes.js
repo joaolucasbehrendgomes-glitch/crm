@@ -15,6 +15,7 @@ import { tabelaClientes, tabelaVisitas } from './tabelas.js';
 // Converte snake_case Supabase → camelCase CRM
 export const fromSB = row => ({
   id: row.id,
+  userId: row.user_id||null,
   data: row.data_lead||'',
   nome: row.nome||'',
   telefone: row.telefone||'',

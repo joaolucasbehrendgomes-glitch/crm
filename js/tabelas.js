@@ -9,5 +9,8 @@ export const tabelaLogAtividades = () => _sb.from('log_atividades');
 export const tabelaNotas = () => _sb.from('notas');
 export const tabelaProfiles = () => _sb.from('profiles');
 export const tabelaVisitas = () => _sb.from('visitas');
+export const tabelaConversas = () => _sb.from('conversas');
+export const tabelaMensagens = () => _sb.from('mensagens');
+export const tabelaResumos = () => _sb.from('conversa_resumos');
 
-Object.assign(window, { tabelaClientes, tabelaDadosFinanceiros, tabelaImoveis, tabelaInteracoes, tabelaLogAtividades, tabelaNotas, tabelaProfiles, tabelaVisitas });
+Object.assign(window, { tabelaClientes, tabelaDadosFinanceiros, tabelaImoveis, tabelaInteracoes, tabelaLogAtividades, tabelaNotas, tabelaProfiles, tabelaVisitas, tabelaConversas, tabelaMensagens, tabelaResumos });

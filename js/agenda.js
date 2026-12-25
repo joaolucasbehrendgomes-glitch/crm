@@ -20,6 +20,7 @@ export const visToSB = v => ({
 
 export const visFromSB = row => ({
   id: row.id,
+  userId: row.user_id||null,
   clienteId: row.cliente_id||'',
   clienteNome: row.cliente_nome||'',
   imovel: row.imovel||'',

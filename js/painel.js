@@ -1,11 +1,17 @@
 // Sala: painel. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
-import { avClr, buildWA, esc, escObj, calcPrio, calcScore, getDias, initials, sc2c } from './utilidades.js';
+import { avClr, buildWA, esc, escObj, calcPrio, calcScore, getDias, initials, sc2c, showToast } from './utilidades.js';
+import { filaDoDia } from './nota.js';
+import { tabelaInteracoes } from './tabelas.js';
+import { saveInteraction } from './atendimento.js';
+import { renderConversas } from './conversas.js';
 
 
 
 // ======= DASHBOARD =======
 export function renderDash(){
+  renderFila();
+  renderConversas();
   const counts={};let atacar=[];
   S.DB.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),pr=calcPrio(c,d);if(pr==='🔥 Atacar agora')atacar.push({...c,sc,d});});
   document.getElementById('dash-stats').innerHTML=[
@@ -71,6 +77,32 @@ export function renderDash(){
   if(!atacar.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Nenhum lead para atacar 🎉</div>';return;}
   atacar.sort((a,b)=>b.sc-a.sc);
   el.innerHTML=atacar.map(raw=>{const c=escObj(raw),av=avClr(raw.nome),scc=sc2c(c.sc),wl=buildWA(raw.telefone);return`<div class="ait"><div class="ait-av" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${c.status} · ${c.local||'—'} · ${c.d}d sem atualizar</div></div><div class="ait-right"><span style="color:${scc};font-weight:700;font-size:15px">${c.sc}</span>${wl?`<a href="${wl}" target="_blank" class="wa-pill">💬 WA</a>`:''}</div></div>`;}).join('');
+}
+
+// ======= QUEM LIGAR HOJE =======
+let pedidoFila=0;
+export async function renderFila(){
+  const el=document.getElementById('dash-fila');if(!el)return;
+  const pedido=++pedidoFila;
+  // em paginas: o Supabase devolve no maximo 1000 linhas por vez
+  let interacoes=[],falhou=false;
+  for(let de=0;;){
+    const {data,error}=await tabelaInteracoes().select('cliente_id,created_at').order('created_at',{ascending:false}).order('id').range(de,de+999);
+    if(error){console.error('renderFila:',error.message);falhou=true;break;}
+    if(!data||!data.length)break;
+    interacoes=interacoes.concat(data);de+=data.length;
+  }
+  if(pedido!==pedidoFila)return;   // chegou outro pedido mais novo
+  // sem os contatos a lista mandaria ligar de novo para quem acabou de ser atendido
+  if(falhou){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Não consegui ler os contatos. Reabra o painel.</div>';return;}
+  const fila=filaDoDia(S.DB,interacoes,{donoId:S.currentUser?.id});
+  if(!fila.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Ninguém na fila hoje</div>';return;}
+  el.innerHTML=fila.map(raw=>{const c=escObj(raw),av=avClr(raw.nome),wl=buildWA(raw.telefone);return`<div class="ait fila-item"><div class="ait-av" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${esc(raw.telefone)} · ${c.porques.join(' · ')}</div></div><div class="ait-right"><span style="color:${sc2c(c.nota)};font-weight:700;font-size:15px">${c.nota}</span>${wl?`<a href="${wl}" target="_blank" rel="noopener" class="wa-pill">💬 WA</a>`:''}<button class="exp-btn green fila-liguei" data-id="${c.id}">✓ Liguei</button></div></div>`;}).join('');
+  el.querySelectorAll('.fila-liguei').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    if(!await saveInteraction(b.dataset.id,'ligacao','')){b.disabled=false;showToast('❌ Erro ao registrar a ligação.','error');return;}
+    showToast('Ligação registrada! ✅','success');renderDash();
+  });
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
