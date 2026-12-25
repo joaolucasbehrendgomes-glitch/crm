@@ -69,7 +69,7 @@ export const bPot=v=>({'Forte':'b-forte','Médio':'b-medio','Fraco':'b-fraco'}[v
 // Filtered sorted rows
 export const getRows=()=>{
   const fS=S.filterStatus, fA=document.getElementById('fa-status')?.value||'', fC=document.getElementById('fa-classif')?.value||'', fP=document.getElementById('fa-prio')?.value||'';
-  return S.DB.filter(c=>{
+  const filtrados=S.DB.filter(c=>{
     const ok=!S.searchQ||semAcento([c.nome,c.telefone,c.imovelAtual,c.imovelOrigem,c.local,c.obs].join(' ')).includes(semAcento(S.searchQ));
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
     const _ativos = s => s!=='Perdido' && s!=='Venda Fechada';
@@ -78,7 +78,9 @@ export const getRows=()=>{
       : (fS==='__ativos__' ? _ativos(c.status) : (!fA||c.status===fA));
     const clMatch=!fC||cl===fC; const prMatch=!fP||pr===fP;
     return ok&&fsMatch&&clMatch&&prMatch;
-  }).sort((a,b)=>calcScore({...b,diasSemAtualiz:getDias(b)})-calcScore({...a,diasSemAtualiz:getDias(a)}));
+  });
+  // score calculado uma vez por cliente, não a cada comparação
+  return filtrados.map(c=>[calcScore({...c,diasSemAtualiz:getDias(c)}),c]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
 };
 
 // ======= NAVIGATION =======

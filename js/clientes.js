@@ -79,15 +79,25 @@ export const sbDeleteClient = async (id) => {
 // O desempate por id é obrigatório: na importação em lote muitos têm a mesma data, e sem ele
 // uma página pode repetir uns e pular outros. Erro em qualquer página aborta tudo.
 export async function buscarTodos(tabela) {
-  const todos = [];
+  const pagina = (de, ate, opcoes) => tabela().select('*', opcoes)
+    .order('created_at', { ascending: true }).order('id', { ascending: true }).range(de, ate);
+  // A primeira página diz o total; as outras vêm de 4 em 4 ao mesmo tempo.
+  const primeira = await pagina(0, 999, { count: 'exact' });
+  if(primeira.error) return { data: null, error: primeira.error };
+  const todos = [...(primeira.data || [])];
+  const tam = todos.length;
+  for(let de = tam; tam && de < (primeira.count || 0); de += tam * 4) {
+    const lote = await Promise.all([0,1,2,3].map(n => de + n * tam).filter(i => i < primeira.count).map(i => pagina(i, i + tam - 1)));
+    for(const r of lote) { if(r.error) return { data: null, error: r.error }; todos.push(...r.data); }
+  }
+  // Garantia: continua até vir vazio (registros criados durante a carga, ou total não informado).
   for(;;) {
-    const { data, error } = await tabela().select('*')
-      .order('created_at', { ascending: true }).order('id', { ascending: true })
-      .range(todos.length, todos.length + 999);
+    const { data, error } = await pagina(todos.length, todos.length + 999);
     if(error) return { data: null, error };
-    if(!data?.length) return { data: todos, error: null };
+    if(!data?.length) break;
     todos.push(...data);
   }
+  return { data: [...new Map(todos.map(r => [r.id, r])).values()], error: null };
 }
 // Indicador de conexão — função global
 // ======= NOTA POPUP (LAYOUT A) =======
@@ -209,11 +219,24 @@ export async function initData() {
   }, 15000);
 }
 
+// ======= DESENHO EM PARTES =======
+// Desenhar milhares de linhas de uma vez trava a tela: mostra 200 e o botão traz mais.
+// Busca, filtros, painel e exportações continuam usando a lista inteira.
+const PASSO = 200;
+function limite() {
+  const chave = JSON.stringify([S.curLayout, S.searchQ, S.filterStatus, ...['fa-status','fa-classif','fa-prio'].map(i => document.getElementById(i)?.value)]);
+  if(chave !== S.chaveLista) { S.chaveLista = chave; S.limiteLista = PASSO; }
+  return S.limiteLista;
+}
+const botaoMais = (total, lim) => total > lim ? `<button class="mais-clientes" style="margin:10px auto;display:block;padding:8px 16px;cursor:pointer" onclick="event.stopPropagation();maisClientes()">Mostrar mais (${total - lim} restantes)</button>` : '';
+export function maisClientes() { S.limiteLista = limite() + PASSO; renderAll(); }
+
 // ======= RENDER A (TABLE) =======
 export function renderA(){
   const rows=getRows();
   document.getElementById('fa-count').textContent=`${rows.length} cliente(s)`;
-  document.getElementById('fa-tbody').innerHTML=rows.map(raw=>{
+  const lim=limite();
+  document.getElementById('fa-tbody').innerHTML=rows.slice(0,lim).map(raw=>{
     const c=escObj(raw);
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d),ga=calcGarg(d);
     const scc=sc2c(sc),wl=buildWA(raw.telefone);
@@ -234,7 +257,7 @@ export function renderA(){
       <td style="text-align:center"><button onclick="showNotaPopup('${c.id}')" style="background:none;border:none;cursor:pointer;font-size:15px;padding:2px 4px;line-height:1;border-radius:4px;transition:transform .15s" title="${(c.obs&&c.obs.trim())?'Ver nota':'Sem nota — clique para editar'}" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform=''">${(c.obs&&c.obs.trim())?'🟢':'🔴'}</button></td>
       <td><div style="display:flex;gap:4px"><button class="act-btn" onclick="openModal('${c.id}')">✏️</button><button class="del-btn" onclick="deleteClient('${c.id}')">🗑</button></div></td>
     </tr>`;
-  }).join('');
+  }).join('') + (rows.length>lim?`<tr><td colspan="15">${botaoMais(rows.length,lim)}</td></tr>`:'');
 }
 
 // ======= RENDER B (KANBAN) =======
@@ -246,11 +269,12 @@ export function renderB(){
     {key:'Venda Fechada',label:'FECHADO',cls:'col-vf'},
   ];
   const rows=getRows();
+  const lim=limite();
   document.getElementById('fb-board').innerHTML=COLS.map(col=>{
     const cards=rows.filter(c=>c.status===col.key);
     return`<div class="col ${col.cls}">
       <div class="col-hd"><div class="col-title">${col.label}</div><div class="col-cnt">${cards.length}</div></div>
-      <div class="col-body">${cards.map(raw=>{
+      <div class="col-body">${cards.slice(0,lim).map(raw=>{
         const c=escObj(raw);
         const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
         const scc=sc2c(sc),wl=buildWA(raw.telefone);
@@ -271,7 +295,7 @@ export function renderB(){
             </div>
           </div>
         </div>`;
-      }).join('')}</div>
+      }).join('')}${botaoMais(cards.length,lim)}</div>
     </div>`;
   }).join('');
 }
@@ -282,7 +306,8 @@ export function renderC(){
   document.getElementById('fc-count').textContent=rows.length;
   const body=document.getElementById('fc-list');
   if(!rows.length){body.innerHTML='<div style="padding:30px;text-align:center;color:var(--text3);font-size:13px">Nenhum cliente</div>';return;}
-  body.innerHTML=rows.map(raw=>{
+  const lim=limite();
+  body.innerHTML=rows.slice(0,lim).map(raw=>{
     const c=escObj(raw);
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
     const scc=sc2c(sc),av=avClr(raw.nome);
@@ -303,7 +328,7 @@ export function renderC(){
         <button class="litem-del" onclick="event.stopPropagation();deleteClient('${c.id}')" title="Deletar cliente">🗑️</button>
       </div>
     </div>`;
-  }).join('');
+  }).join('') + botaoMais(rows.length,lim);
 }
 
 export function renderAll(){
@@ -489,4 +514,4 @@ export async function saveClient(){
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });
+Object.assign(window, { maisClientes, buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });

@@ -1,0 +1,27 @@
+const { test, expect } = require('@playwright/test');
+const { preparar } = require('./helpers');
+const CL = Array.from({ length: 10000 }, (_, i) => ({ id: 'c' + String(i).padStart(6, '0'), nome: 'Inventado ' + i, email: 'l' + i + '@exemplo.test', status: 'Novo Lead', created_at: '2026-12-25T12:00:00Z' }));
+test('10 mil: chegam todos, a tela desenha 200 por vez e a busca acha o último', async ({ page }) => {
+  const rede = await preparar(page, { tabelas: { clientes: CL, visitas: [], imoveis: [] } });
+  await page.goto('/index.html');
+  await expect.poll(() => page.evaluate(() => DB.length)).toBe(10000);
+  expect(await page.evaluate(() => new Set(DB.map(c => c.id)).size)).toBe(10000);
+  expect(rede.leituras.filter(l => l.tabela === 'clientes' && l.query.includes('offset=')).length).toBeLessThanOrEqual(11);
+  await page.evaluate(() => { goTo('clientes'); setLayout('a'); });
+  await expect(page.locator('#fa-tbody .act-btn')).toHaveCount(200);
+  await expect(page.locator('#fa-count')).toHaveText('10000 cliente(s)');
+  await page.locator('#fa-tbody .mais-clientes').click();
+  await expect(page.locator('#fa-tbody .act-btn')).toHaveCount(400);
+  await page.evaluate(() => { document.getElementById('global-search').value = 'inventado 9999'; onSearch(); });
+  await expect(page.locator('#fa-tbody .act-btn')).toHaveCount(1);
+  await page.evaluate(() => { document.getElementById('global-search').value = ''; onSearch(); });
+  await expect(page.locator('#fa-tbody .act-btn')).toHaveCount(200);
+  await page.evaluate(() => setLayout('b'));
+  await expect(page.locator('#fb-board .kcard')).toHaveCount(200);
+  await page.evaluate(() => setLayout('c'));
+  await expect(page.locator('#fc-list .litem')).toHaveCount(200);
+  await expect(page.locator('#fc-count')).toHaveText('10000');
+  await page.evaluate(() => { goTo('email'); initEmail(); });
+  expect(await page.evaluate(() => em2GetSelected().length)).toBe(10000);
+  expect(rede.escritas).toEqual([]);
+});

@@ -45,9 +45,11 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
           // como o Supabase: respeita offset/limit e nunca devolve mais que maxLinhas
           const ini = Number(url.searchParams.get('offset') || 0);
           if (tabela === 'clientes' && ini === falharNoOffset) return route.fulfill({ status: 500, contentType: 'application/json', json: { message: 'falhou' } });
+          const total = linhas.length;
           if (!unico) linhas = linhas.slice(ini, ini + Math.min(Number(url.searchParams.get('limit') || maxLinhas), maxLinhas));
           if (unico) return route.fulfill({ status: linhas.length ? 200 : 406, contentType: 'application/json', json: linhas.length ? linhas[0] : { message: 'sem linhas' } });
-          return route.fulfill({ status: 200, contentType: 'application/json', json: linhas });
+          const contar = (route.request().headers()['prefer'] || '').includes('count=');
+          return route.fulfill({ status: 200, contentType: 'application/json', json: linhas, headers: contar ? { 'content-range': `${ini}-${ini + linhas.length - 1}/${total}`, 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' } : {} });
         }
         if (m === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
         let corpo = null; try { corpo = route.request().postDataJSON(); } catch (e) { corpo = route.request().postData(); }
