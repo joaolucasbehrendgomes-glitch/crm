@@ -12,8 +12,12 @@ import { tabelaImoveis } from './tabelas.js';
 // Valor escrito do jeito brasileiro: "R$ 1.400.000,00", "1 500 000", "800 mil", "800k", "1,5M", "1 milhão e meio".
 // Campo livre pode ter outros numeros (apto, codigo): vale o maior entre os marcados com R$ ou mil/milhao; sem marca, o maior.
 export function parseVal(s) {
+  // ha um preco em R$ escrito por extenso (sem MM)? entao um "10mm" solto e medida, nao milhao
+  const precoCheio = /R\$\s*\d[\d.,]*(?![\d.,]|[ \u00a0]?mm)/i.test(String(s));
   const texto = String(s)
     .replace(/(?<![\d.,A-Za-z])\d{1,3}(?:[ \u00a0]\d{3})+(?!\d|\.\d)/g, m => m.replace(/\s/g,''))
+    .replace(/(?<![\d.,])(\d{1,3}(?:[.,]\d+)?)[ \u00a0]?[Mm][Mm](?![A-Za-z0-9²])/g,   // "1,2 MM" ou "1.2 mm" = milhao (campo de valor)
+      (m, n, i, t) => precoCheio && !/R\$\s*$/i.test(t.slice(0, i)) ? m : n + ' milhão')   // "VIDRO 10MM, R$ 900.000"
     .replace(/(?<![\d.,])(\d{1,2}(?:[.,]\d+)?)M(?![A-Za-z0-9²])/g, '$1 milhão')   // so M maiusculo: "120 m" e metro
     .toLowerCase();
   const achados = [...texto.matchAll(/(r\$\s*)?(\d[\d.,]*)(?:\s*(?:(milh[aãoõ]+e?s?|mi(?![a-z]))(?:\s+e\s+(?:(meio)|(\d{1,3})\s*mil(?![a-z])))?|(mil(?![a-z])|k(?![a-z]))))?/g)];
