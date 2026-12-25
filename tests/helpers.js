@@ -13,7 +13,7 @@ function sessaoFalsa() {
 }
 
 /** tabelas: { clientes: [...], visitas: [...], ... }. logado: define a sessao no localStorage antes da pagina carregar. */
-async function preparar(page, { tabelas = {}, logado = true, loginOk = true } = {}) {
+async function preparar(page, { tabelas = {}, logado = true, loginOk = true, maxLinhas = 1000, falharNoOffset = null } = {}) {
   const escritas = [];      // { metodo, tabela, corpo }
   const leituras = [];      // { tabela, query }
   const externas = [];      // pedidos bloqueados
@@ -42,6 +42,10 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true } = 
           leituras.push({ tabela, query: url.search });
           let linhas = tabela === 'profiles' ? [PROFILE] : (tabelas[tabela] || []);
           const unico = (route.request().headers()['accept'] || '').includes('vnd.pgrst.object');
+          // como o Supabase: respeita offset/limit e nunca devolve mais que maxLinhas
+          const ini = Number(url.searchParams.get('offset') || 0);
+          if (tabela === 'clientes' && ini === falharNoOffset) return route.fulfill({ status: 500, contentType: 'application/json', json: { message: 'falhou' } });
+          if (!unico) linhas = linhas.slice(ini, ini + Math.min(Number(url.searchParams.get('limit') || maxLinhas), maxLinhas));
           if (unico) return route.fulfill({ status: linhas.length ? 200 : 406, contentType: 'application/json', json: linhas.length ? linhas[0] : { message: 'sem linhas' } });
           return route.fulfill({ status: 200, contentType: 'application/json', json: linhas });
         }

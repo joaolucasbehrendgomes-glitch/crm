@@ -75,6 +75,20 @@ export const sbDeleteClient = async (id) => {
 };
 
 // ======= INIT: Load from Supabase =======
+// O Supabase devolve no máximo 1000 linhas por consulta: lê em páginas até vir uma vazia.
+// O desempate por id é obrigatório: na importação em lote muitos têm a mesma data, e sem ele
+// uma página pode repetir uns e pular outros. Erro em qualquer página aborta tudo.
+export async function buscarTodos(tabela) {
+  const todos = [];
+  for(;;) {
+    const { data, error } = await tabela().select('*')
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .range(todos.length, todos.length + 999);
+    if(error) return { data: null, error };
+    if(!data?.length) return { data: todos, error: null };
+    todos.push(...data);
+  }
+}
 // Indicador de conexão — função global
 // ======= NOTA POPUP (LAYOUT A) =======
 export function showNotaPopup(clientId) {
@@ -155,8 +169,8 @@ export function atualizarIndicador() {
 export async function initData() {
   try {
     const [{ data: cls, error: clsErr }, { data: vis, error: visErr }] = await Promise.all([
-      tabelaClientes().select('*').order('created_at', { ascending: true }),
-      tabelaVisitas().select('*').order('created_at', { ascending: true })
+      buscarTodos(tabelaClientes),
+      buscarTodos(tabelaVisitas)
     ]);
 
     if(clsErr) throw clsErr;
@@ -475,4 +489,4 @@ export async function saveClient(){
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });
+Object.assign(window, { buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });
