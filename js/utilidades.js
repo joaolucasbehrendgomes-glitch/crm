@@ -3,7 +3,9 @@ import { S } from './estado.js';
 import { renderDash } from './painel.js';
 import { renderImoveis } from './imoveis.js';
 import { goToAdmin } from './admin.js';
-import { em2RenderAll, em2SyncCRM } from './email.js';
+import { initEmail } from './email.js';
+import { renderReativacao } from './reativacao.js';
+import { doMercado, mercadoDe, noMercado } from './mercado.js';
 import { renderAll } from './clientes.js';
 
 
@@ -69,7 +71,7 @@ export const bPot=v=>({'Forte':'b-forte','Médio':'b-medio','Fraco':'b-fraco'}[v
 // Filtered sorted rows
 export const getRows=()=>{
   const fS=S.filterStatus, fA=document.getElementById('fa-status')?.value||'', fC=document.getElementById('fa-classif')?.value||'', fP=document.getElementById('fa-prio')?.value||'';
-  const filtrados=S.DB.filter(c=>{
+  const filtrados=doMercado(S.DB).filter(c=>{
     const ok=!S.searchQ||semAcento([c.nome,c.telefone,c.imovelAtual,c.imovelOrigem,c.local,c.obs].join(' ')).includes(semAcento(S.searchQ));
     const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),cl=calcClassif(c,sc),pr=calcPrio(c,d);
     const _ativos = s => s!=='Perdido' && s!=='Venda Fechada';
@@ -98,7 +100,7 @@ export function goTo(n){
   closeSidebar();
   if(n==='dashboard')renderDash();
   if(n==='imoveis')renderImoveis();
-  if(n==='email'){em2SyncCRM();em2RenderAll();}
+  if(n==='email'){initEmail();renderReativacao();}
 }
 export function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebar-overlay').classList.toggle('open');}
 export function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('open');}
@@ -199,32 +201,32 @@ export function exportExcel(tipo) {
   let rows = [], filename = '';
 
   if(tipo === 'clientes') {
-    filename = 'clientes_' + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
-    rows.push(['Nome','Telefone','Email','Status','Potencial','Momento','Imóvel Origem','Imóvel Atual','Local','Origem','Score','Dias Sem Atualizar','Observação']);
-    S.DB.forEach(c => {
+    filename = 'clientes_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
+    rows.push(['Nome','Telefone','Email','Status','Potencial','Momento','Imóvel Origem','Imóvel Atual','Local','Origem','Mercado','Score','Dias Sem Atualizar','Observação']);
+    doMercado(S.DB).forEach(c => {
       const d = getDias(c);
       const sc = calcScore({...c, diasSemAtualiz: d});
       rows.push([
         c.nome||'', c.telefone||'', c.email||'', c.status||'', c.potencial||'',
         c.momento||'', c.imovelOrigem||'', c.imovelAtual||'', c.local||'',
-        c.origem||'', sc, d, c.obs||''
+        c.origem||'', mercadoDe(c), sc, d, c.obs||''
       ]);
     });
   } else if(tipo === 'imoveis') {
-    filename = 'imoveis_' + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
-    rows.push(['Nome/Edifício','Tipo','Unidade','Torre','Código','Bairro','Valor','Dormitórios','Banheiros','Suítes','Vagas','Mobiliado','Permuta','Parcelamento','Origem Proprietário','Observação']);
-    S.IMOVEIS.forEach(im => {
+    filename = 'imoveis_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
+    rows.push(['Nome/Edifício','Tipo','Unidade','Torre','Código','Bairro','Valor','Dormitórios','Banheiros','Suítes','Vagas','Mobiliado','Permuta','Parcelamento','Origem Proprietário','Mercado','Observação']);
+    doMercado(S.IMOVEIS).forEach(im => {
       rows.push([
         im.nome||'', im.tipo||'', im.unidade||'', im.torre||'', im.codigo||'',
         im.bairro||'', im.valor||'', im.dorms||'', im.banheiros||'', im.suites||'',
         im.vagas||'', im.mobiliado||'', im.permuta||'', im.parcelamento||'',
-        im.origemProp||'', im.obs||''
+        im.origemProp||'', mercadoDe(im), im.obs||''
       ]);
     });
   } else if(tipo === 'visitas') {
-    filename = 'visitas_' + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
+    filename = 'visitas_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
     rows.push(['Cliente','Imóvel','Data','Endereço','Observação']);
-    S.VIS.forEach(v => {
+    S.VIS.filter(v => noMercado(S.DB.find(c => c.id === v.clienteId))).forEach(v => {
       rows.push([v.clienteNome||'', v.imovel||'', v.data||'', v.endereco||'', v.obs||'']);
     });
   }
@@ -252,11 +254,11 @@ export function exportExcel(tipo) {
 // ---- PDF (impressão via janela do browser) ----
 export function exportPDF(tipo) {
   let title = '', html_content = '';
-  const date = new Date().toLocaleDateString('pt-BR', {day:'2-digit',month:'long',year:'numeric'});
+  const date = new Date().toLocaleDateString('pt-BR', {day:'2-digit',month:'long',year:'numeric'}) + (S.mercado === 'Todos' ? '' : ' — ' + S.mercado);
 
   if(tipo === 'clientes') {
     title = 'Lista de Clientes — ' + date;
-    const rows = S.DB.map(raw => {
+    const rows = doMercado(S.DB).map(raw => {
       const c = escObj(raw);
       const d = getDias(c);
       const sc = calcScore({...c, diasSemAtualiz:d});
@@ -282,12 +284,12 @@ export function exportPDF(tipo) {
 
   } else if(tipo === 'imoveis') {
     title = 'Portfólio de Imóveis — ' + date;
-    const rows = S.IMOVEIS.map(escObj).map(im => `<tr>
+    const rows = doMercado(S.IMOVEIS).map(escObj).map(im => `<tr>
       <td><strong>${im.nome||'—'}</strong></td>
       <td>${im.tipo||'—'}</td>
       <td>${im.unidade||'—'}</td>
       <td>${im.bairro||'—'}</td>
-      <td><strong>R$ ${im.valor||'—'}</strong></td>
+      <td><strong>${mercadoDe(im)==='Paraguai'?'':'R$ '}${im.valor||'—'}</strong></td>
       <td>${im.dorms||'—'}</td>
       <td>${im.suites||'—'}</td>
       <td>${im.vagas||'—'}</td>

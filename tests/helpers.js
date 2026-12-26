@@ -21,6 +21,7 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
     await page.addInitScript(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), ['sb-acxkubuwfwdxmkrykbds-auth-token', sessaoFalsa()]);
   }
   await page.route('**/*', async route => {
+    if (route.request().url().startsWith('blob:')) return route.continue();   // arquivo da propria pagina (a foto escolhida); so o motor do Safari passa por aqui
     const url = new URL(route.request().url());
     if (url.hostname === '127.0.0.1') return route.continue();
     if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase-js')) {

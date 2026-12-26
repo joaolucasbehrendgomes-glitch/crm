@@ -1,0 +1,45 @@
+// Sala: envio. Manda UM e-mail pela funcao enviar-email (Gmail do corretor, no servidor). Nada abre no navegador.
+import { _sb } from './config.js';
+import { tabelaModelos } from './tabelas.js';
+
+const PARA_TUDO = ['sem_login', 'nao_e_dono', 'sem_config', 'limite', 'senha', 'banco', 'rede'];   // insistir com a pessoa seguinte nao adianta
+export const pausa = () => new Promise(r => setTimeout(r, window.__pausaEnvio ?? 3000));          // um de cada vez, com folga
+
+// -> { ok, feito, duvida, motivo, mensagem, parar }. duvida = pode ter saido: nunca dizer "nao saiu". feito = esta pessoa ja recebeu (agora ou antes)
+export async function enviarEmail({ para, assunto, texto, html, chave, foto = null, cliente = '' }) {
+  let r;
+  try {
+    const { data, error } = await _sb.functions.invoke('enviar-email', { body: { para, assunto, texto, html, chave, ...(foto ? { foto } : {}), ...(cliente ? { cliente: String(cliente) } : {}) } });
+    r = data;
+    if (error) r = error.context && typeof error.context.json === 'function' ? await error.context.json().catch(() => null) : { motivo: 'incerto', mensagem: 'A conexão caiu no meio. Clique de novo: se já saiu, o CRM não repete.' };
+  } catch (e) { r = null; }
+  if (!r || !r.motivo) r = { motivo: 'rede', mensagem: 'O envio não respondeu. Tente de novo em instantes.' };
+  return { ok: r.ok === true, feito: r.ok === true || r.motivo === 'ja_enviado', motivo: r.motivo, duvida: ['duvida', 'em_duvida', 'incerto'].includes(r.motivo), mensagem: r.mensagem || '', parar: PARA_TUDO.includes(r.motivo) || r.motivo === 'incerto' };
+}
+
+export async function resumoDe(texto) {                                // identifica o conteudo de um envio em massa
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return [...new Uint8Array(b)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+export async function lerModelos() {                                   // {} quando nao ha ou nao deu para ler
+  const { data, error } = await tabelaModelos().select('nome,assunto,corpo').order('nome');
+  if (error) throw error;
+  return Object.fromEntries(data.map(m => [m.nome, m]));
+}
+export async function lerFoto(nome) {
+  const { data, error } = await tabelaModelos().select('foto').eq('nome', nome).maybeSingle();
+  if (error) throw error;
+  return data?.foto || null;
+}
+export async function guardarModelo(nome, assunto, corpo, foto = null) {
+  const { error } = await tabelaModelos().upsert({ nome, assunto, corpo, foto, atualizado_em: new Date().toISOString() }, { onConflict: 'user_id,nome' });
+  if (error) throw error;
+}
+export async function apagarModelo(nome) { const { error } = await tabelaModelos().delete().eq('nome', nome); if (error) throw error; }
+
+// frase final de um envio em lote. Duvida e contada a parte e vem primeiro: e a que pede atencao
+export function resumoLote(enviados, naoFoi, duvidas, curto = false) {
+  const p = [`${enviados} enviado(s)`]; if (duvidas.length) p.push(`${duvidas.length} em dúvida`); if (naoFoi.length) p.push(`${naoFoi.length} não saiu`);
+  return p.join(', ') + '.' + (curto ? '' : (duvidas.length ? ` Em dúvida, olhe os Enviados do Gmail: ${duvidas.join(' | ')}` : '') + (naoFoi.length ? ` Não saiu: ${naoFoi.join(' | ')}` : ''));
+}

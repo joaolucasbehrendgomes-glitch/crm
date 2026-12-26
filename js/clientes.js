@@ -8,6 +8,9 @@ import { renderDests } from './email.js';
 import { loadImoveis, renderMatches } from './imoveis.js';
 import { HIST_TYPES, renderInteractions, renderNotes } from './atendimento.js';
 import { tabelaClientes, tabelaVisitas } from './tabelas.js';
+import { renderImoveis } from './imoveis.js';
+import { renderReativacao } from './reativacao.js';
+import { doMercado, mercadoDe, mercadoPadrao, mercadoPeloCanal, noMercado, pintarMercado } from './mercado.js';
 
 
 
@@ -21,6 +24,7 @@ export const fromSB = row => ({
   telefone: row.telefone||'',
   email: row.email||'',
   origem: row.origem||'',
+  mercado: mercadoDe(row),
   imovelOrigem: row.imovel_origem||'',
   imovelAtual: row.imovel_atual||'',
   status: row.status||'Novo Lead',
@@ -46,6 +50,7 @@ export const toSB = c => ({
   telefone: c.telefone||null,
   email: c.email||null,
   origem: c.origem||null,
+  mercado: mercadoDe(c),
   imovel_origem: c.imovelOrigem||null,
   imovel_atual: c.imovelAtual||null,
   status: c.status||'Novo Lead',
@@ -177,6 +182,19 @@ export function atualizarIndicador() {
   }
 }
 
+// computador, layout com painel ao lado: deixa aberto um lead do mercado escolhido
+function abrirPrimeiro() {
+  const l = doMercado(S.DB);
+  if(l.length && S.curLayout==='c' && window.innerWidth>700) selectClient(l[0].id);
+}
+export function escolherMercado(m) {
+  if(m===S.mercado) return;
+  S.mercado = m; localStorage.setItem('crm_mercado', m); pintarMercado();
+  renderAll(); renderDash(); renderDests(); renderImoveis(); renderReativacao();
+  const aberto = S.DB.find(c => c.id === S.activeClient);
+  if(aberto && !noMercado(aberto)) { closeDetail(); abrirPrimeiro(); }
+}
+
 export async function initData() {
   try {
     const [{ data: cls, error: clsErr }, { data: vis, error: visErr }] = await Promise.all([
@@ -205,7 +223,7 @@ export async function initData() {
     showToast('Erro ao carregar dados. Verifique a conexão.', 'error');
   }
   renderAll(); renderDash(); renderVisitas(); renderDests(); renderCliSel();
-  if(S.DB.length && S.curLayout==='c' && window.innerWidth>700) selectClient(S.DB[0].id);
+  pintarMercado(); abrirPrimeiro();
   await loadImoveis();
   atualizarIndicador();
   clearInterval(window._sbStatusInterval);
@@ -358,6 +376,7 @@ export function selectClient(id){
             <span class="dmeta">📍 ${c.local||'—'}</span>
             <span class="dmeta">🕐 ${d}d sem atualizar</span>
             ${c.origem?`<span class="dmeta">🔗 ${c.origem}</span>`:''}
+            <span class="dmeta">🌎 ${mercadoDe(raw)}</span>
           </div>
           <div class="detail-badges">
             <span class="dbadge ${bSt(c.status)}">${c.status||'—'}</span>
@@ -366,7 +385,7 @@ export function selectClient(id){
           </div>
           <div class="detail-btns">
             ${wl?`<a href="${wl}" target="_blank" class="dbt dbt-wa">💬 WhatsApp</a>`:''}
-            ${c.email?`<a href="mailto:${c.email}" class="dbt" style="color:var(--blue);border-color:#1e3a5f">✉️ E-mail</a>`:''}
+            ${c.email?`<button class="dbt" style="color:var(--blue);border-color:#1e3a5f" onclick="em2Para('${c.id}')">✉️ Enviar e-mail</button>`:''}
             <button class="dbt" onclick="openModal('${c.id}')">✏️ Editar</button>
             <button class="dbt dbt-del" onclick="deleteClient('${c.id}')">🗑️ Deletar Cliente</button>
           </div>
@@ -455,11 +474,14 @@ export function clearFilters(){['fa-status','fa-classif','fa-prio'].forEach(i=>{
 
 
 // ======= MODAL =======
+// origem gravada por um agente pode nao estar na lista: entra como opcao, para nao se perder ao salvar
+function porOrigemNoCampo(o){const s=document.getElementById('f-origem');s.querySelectorAll('[data-extra]').forEach(x=>x.remove());s.value=o;if(o&&s.value!==o){const x=new Option(o,o);x.dataset.extra='1';s.add(x);s.value=o;}}
 export function openModal(id){
   S.editId=id||null;
   document.getElementById('modal-title').textContent=id?'Editar Cliente':'Novo Cliente';
   ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   ['f-origem','f-status','f-pot','f-momento','f-motivo','f-objecao','f-decisor'].forEach(i=>document.getElementById(i).value='');
+  porOrigemNoCampo('');document.getElementById('f-mercado').value=mercadoPadrao();mercadoPeloCanal('');
   document.querySelectorAll('#g-sinal .chip,#g-contato .chip').forEach(ch=>{ch.classList.remove('on');ch.classList.add('off');});
   document.querySelectorAll('.lchip').forEach(ch=>ch.classList.remove('on'));
   document.getElementById('local-outro').value='';document.getElementById('local-outro').classList.remove('show');
@@ -471,7 +493,7 @@ export function openModal(id){
       document.getElementById('f-data').value=c.data||'';document.getElementById('f-nome').value=c.nome||'';
       document.getElementById('f-tel').value=c.telefone||'';document.getElementById('f-email').value=c.email||'';
       document.getElementById('f-imorig').value=c.imovelOrigem||'';document.getElementById('f-imatual').value=c.imovelAtual||'';
-      document.getElementById('f-obs').value=c.obs||'';document.getElementById('f-origem').value=c.origem||'';
+      document.getElementById('f-obs').value=c.obs||'';porOrigemNoCampo(c.origem||'');document.getElementById('f-mercado').value=mercadoDe(c);mercadoPeloCanal(c.origem);
       document.getElementById('f-status').value=c.status||'';document.getElementById('f-pot').value=c.potencial||'';
       document.getElementById('f-momento').value=c.momento||'';document.getElementById('f-motivo').value=c.motivo||'';
       document.getElementById('f-objecao').value=c.objecao||'';document.getElementById('f-decisor').value=c.decisor||'';
@@ -504,15 +526,15 @@ export async function saveClient(){
   let nome=document.getElementById('f-nome').value.trim();
   if(!nome) nome = 'Lead sem nome';
   const now=new Date().toISOString();
-  const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
+  const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
   const originalDB=[...S.DB];
   if(S.editId)S.DB=S.DB.map(c=>c.id===S.editId?data:c);else S.DB.push(data);
   const saveErr=await sbSaveClient(data);
   if(saveErr){ S.DB=originalDB; showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
   closeModal();renderAll();renderDash();renderDests();renderCliSel();
   if(S.curLayout==='c') selectClient(data.id);
-  showToast(S.editId?'Atualizado!':'Cliente salvo!','success');
+  showToast((S.editId?'Atualizado!':'Cliente salvo!')+(noMercado(data)?'':` Está em ${data.mercado}: mude a chave do topo para ver.`),'success');
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { maisClientes, buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });
+Object.assign(window, { escolherMercado, maisClientes, buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });

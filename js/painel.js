@@ -5,6 +5,7 @@ import { filaDoDia } from './nota.js';
 import { tabelaInteracoes } from './tabelas.js';
 import { saveInteraction } from './atendimento.js';
 import { renderConversas } from './conversas.js';
+import { doMercado } from './mercado.js';
 
 
 
@@ -12,10 +13,10 @@ import { renderConversas } from './conversas.js';
 export function renderDash(){
   renderFila();
   renderConversas();
-  const counts={};let atacar=[];
-  S.DB.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),pr=calcPrio(c,d);if(pr==='🔥 Atacar agora')atacar.push({...c,sc,d});});
+  const counts={};let atacar=[];const leads=doMercado(S.DB);   // chave Brasil | Paraguai | Todos
+  leads.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),pr=calcPrio(c,d);if(pr==='🔥 Atacar agora')atacar.push({...c,sc,d});});
   document.getElementById('dash-stats').innerHTML=[
-    {l:'Total',v:S.DB.length,c:'stat-gold',s:''},
+    {l:'Total',v:leads.length,c:'stat-gold',s:''},
     {l:'Novo Lead',v:counts['Novo Lead']||0,c:'stat-blue',s:'Novo Lead'},
     {l:'Atendimento',v:counts['Em Atendimento']||0,c:'stat-amber',s:'Em Atendimento'},
     {l:'Em Proposta',v:counts['Em Proposta']||0,c:'stat-orange',s:'Em Proposta'},
@@ -31,7 +32,7 @@ export function renderDash(){
     {key:'Negociação',      label:'Negociação',      color:'#a78bfa'},
     {key:'Venda Fechada',   label:'Venda Fechada',   color:'#34d399'},
   ];
-  const total = S.DB.length || 1;
+  const total = leads.length || 1;
   let funil_html = '';
   funil_steps.forEach((step, i) => {
     const cnt = counts[step.key] || 0;
@@ -63,11 +64,11 @@ export function renderDash(){
   // Taxa geral de conversão
   const fechadas = counts['Venda Fechada'] || 0;
   const perdidos = counts['Perdido'] || 0;
-  const ativos = S.DB.length - fechadas - perdidos;
-  const taxaConv = S.DB.length > 0 ? ((fechadas / S.DB.length) * 100).toFixed(1) : '0.0';
+  const ativos = leads.length - fechadas - perdidos;
+  const taxaConv = leads.length > 0 ? ((fechadas / leads.length) * 100).toFixed(1) : '0.0';
   const ticketMedio = fechadas > 0 ? '—' : '—';
   document.getElementById('dash-conv').innerHTML = `
-    <div class="conv-item" onclick="irParaClientes('')" title="Ver todos os leads"><div class="conv-val" style="color:var(--gold)">${S.DB.length}</div><div class="conv-lbl">Total Leads</div></div>
+    <div class="conv-item" onclick="irParaClientes('')" title="Ver todos os leads"><div class="conv-val" style="color:var(--gold)">${leads.length}</div><div class="conv-lbl">Total Leads</div></div>
     <div class="conv-item" onclick="irParaClientes('ativo')" title="Ver leads ativos"><div class="conv-val" style="color:var(--blue)">${ativos}</div><div class="conv-lbl">Ativos</div></div>
     <div class="conv-item" onclick="irParaClientes('Venda Fechada')" title="Ver fechados"><div class="conv-val" style="color:var(--green)">${fechadas}</div><div class="conv-lbl">Fechados</div></div>
     <div class="conv-item" onclick="irParaClientes('Perdido')" title="Ver perdidos"><div class="conv-val" style="color:var(--red)">${perdidos}</div><div class="conv-lbl">Perdidos</div></div>
@@ -95,7 +96,7 @@ export async function renderFila(){
   if(pedido!==pedidoFila)return;   // chegou outro pedido mais novo
   // sem os contatos a lista mandaria ligar de novo para quem acabou de ser atendido
   if(falhou){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Não consegui ler os contatos. Reabra o painel.</div>';return;}
-  const fila=filaDoDia(S.DB,interacoes,{donoId:S.currentUser?.id});
+  const fila=filaDoDia(doMercado(S.DB),interacoes,{donoId:S.currentUser?.id});
   if(!fila.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Ninguém na fila hoje</div>';return;}
   el.innerHTML=fila.map(raw=>{const c=escObj(raw),av=avClr(raw.nome),wl=buildWA(raw.telefone);return`<div class="ait fila-item"><div class="ait-av" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${esc(raw.telefone)} · ${c.porques.join(' · ')}</div></div><div class="ait-right"><span style="color:${sc2c(c.nota)};font-weight:700;font-size:15px">${c.nota}</span>${wl?`<a href="${wl}" target="_blank" rel="noopener" class="wa-pill">💬 WA</a>`:''}<button class="exp-btn green fila-liguei" data-id="${c.id}">✓ Liguei</button></div></div>`;}).join('');
   el.querySelectorAll('.fila-liguei').forEach(b=>b.onclick=async()=>{

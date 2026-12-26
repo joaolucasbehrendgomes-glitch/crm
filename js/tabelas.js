@@ -12,5 +12,7 @@ export const tabelaVisitas = () => _sb.from('visitas');
 export const tabelaConversas = () => _sb.from('conversas');
 export const tabelaMensagens = () => _sb.from('mensagens');
 export const tabelaResumos = () => _sb.from('conversa_resumos');
+export const tabelaFollowUps = () => _sb.from('follow_ups');
+export const tabelaModelos = () => _sb.from('email_modelos');
 
 Object.assign(window, { tabelaClientes, tabelaDadosFinanceiros, tabelaImoveis, tabelaInteracoes, tabelaLogAtividades, tabelaNotas, tabelaProfiles, tabelaVisitas, tabelaConversas, tabelaMensagens, tabelaResumos });

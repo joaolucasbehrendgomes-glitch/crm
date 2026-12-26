@@ -22,7 +22,7 @@ test('tela, busca e e-mail em massa recebem os 2547 clientes', async ({ page }) 
   expect(await page.evaluate(() => getRows().length)).toBe(2547);
   await page.evaluate(() => { document.getElementById('global-search').value = 'zuleica'; onSearch(); });
   expect(await page.evaluate(() => getRows().map(c => c.nome))).toEqual(['Zuleica Ultima']);
-  await page.evaluate(() => { goTo('email'); initEmail(); });
+  await page.evaluate(() => { goTo('email'); initEmail(); em2SelAll(true); });
   expect(await page.evaluate(() => em2GetSelected().length)).toBe(2547);
   const paginas = rede.leituras.filter(l => l.tabela === 'clientes' && l.query.includes('offset='));
   expect(paginas.length).toBeGreaterThanOrEqual(3);

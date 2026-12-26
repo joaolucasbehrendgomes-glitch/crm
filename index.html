@@ -49,6 +49,12 @@ body.light{--bg:#f5f0e8;--bg2:#ffffff;--bg3:#f0ebe0;--bg4:#e8e0d0;--border:#e2d9
 .tsearch:focus{border-color:var(--gold-dim)}
 .si{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:13px;pointer-events:none}
 .topbar-right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.mercado-chave{display:flex;background:var(--bg3);border:1px solid var(--border1);border-radius:8px;padding:2px;flex-shrink:0}
+.mercado-chave button{border:0;background:none;color:var(--text2);font:inherit;font-size:12px;padding:6px 10px;border-radius:6px;cursor:pointer}
+.mercado-chave button.on{background:var(--gold);color:#111;font-weight:600}
+@media(max-width:700px){.mercado-chave button{font-size:0;padding:7px 8px}.mercado-chave button::before{content:attr(data-c);font-size:12px}}
+@media(max-width:480px){.mercado-chave button{padding:7px 6px}#logo-area{display:none}#sb-status{max-width:30px;overflow:hidden;white-space:nowrap}#ub-nome{max-width:44px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:400px){.user-badge>div:not(.user-menu){display:none}}
 .btn-theme{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:6px 10px;border-radius:8px;font-size:16px;cursor:pointer;transition:all .2s;position:relative}
 .btn-theme:hover{border-color:var(--gold-dim);color:var(--gold)}
 .btn-add{background:var(--gold);color:#000;border:none;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:all .2s}
@@ -622,7 +628,12 @@ tbody tr:last-child td{border-bottom:none}
 .em2-prev-box{background:var(--input-bg);border:1px solid var(--border2);border-radius:8px;padding:14px;min-height:180px}
 .em2-prev-to{font-size:11px;color:var(--text3);margin-bottom:4px}
 .em2-prev-subj{font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
-.em2-prev-body{font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap}
+.em2-prev-body{background:#fff;border-radius:8px;padding:16px;overflow-x:auto}
+.em2-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}.em2-linha .fi{flex:1;min-width:180px}.em2-rot{font-size:12px;color:var(--text3)}#em2-foto-img{display:block;max-width:100%;max-height:220px;border-radius:8px;margin:4px 0 8px}#em2-foto-img[hidden]{display:none}
+.em2-add{margin-bottom:10px}.em2-vazio{padding:12px;font-size:13px;color:var(--text3)}.em2-tirar{background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;min-width:32px;min-height:32px}.em2-tirar:hover{color:var(--red)}
+#em2-leads .modal{height:90vh;height:90dvh}#em2-leads .modal-header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}#em2-leads .modal-title{margin:0}#em2-leads .modal-close{background:none;border:none;color:var(--text2);font-size:20px;width:44px;height:44px;cursor:pointer}#em2-leads .modal-footer{margin-top:0;padding:12px 18px}.em2-filtros{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 18px;border-bottom:1px solid var(--border)}.em2-filtros .fi{width:100%;min-width:0}.em2-filtros>input{grid-column:1/-1}.em2-filtros .em2-tudo{padding:6px 0;border:0;font-size:13px}.em2-filtros .em2-tudo:nth-of-type(1){grid-column:1/3}
+.em2-leads-lista{flex:1;min-height:0;overflow-y:auto}.em2-lead{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--border);cursor:pointer;color:var(--text)}.em2-lead:hover{background:var(--bg3)}.em2-tudo:hover{background:none}.em2-lead input{width:20px;height:20px;flex-shrink:0;accent-color:var(--gold);cursor:pointer}.em2-lead-txt{display:flex;flex-direction:column;min-width:0;font-size:14px}.em2-lead-txt span,.em2-lead-txt small{font-size:12px;color:var(--text2);overflow-wrap:anywhere}.em2-lead.fora{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){.em2-filtros{grid-template-columns:1fr 1fr}.em2-filtros .em2-tudo{grid-column:1/-1}#em2-f-status{grid-column:1/-1}#em2-crm-list .em2-contact-item{display:grid;grid-template-columns:1fr 44px;gap:0 8px}#em2-crm-list .em2-contact-email{grid-row:2;color:var(--text2);overflow-wrap:anywhere}#em2-crm-list .em2-tirar{grid-row:1/3;grid-column:2}.em2-filtros .fi,.em2-box .fi{font-size:16px!important}.em2-box .em2-sel-btn,.em2-atalho .em2-sel-btn{min-height:44px;font-size:14px;padding:8px 14px}.em2-tirar{min-width:44px;min-height:44px}}
 .em2-send-btn{background:var(--gold);color:#000;border:none;padding:11px 24px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;width:100%;transition:all .2s;margin-top:8px}
 .em2-send-btn:hover{background:var(--gold2)}
 .em2-send-btn:active{transform:scale(.98)}
@@ -782,6 +793,9 @@ tbody tr:last-child td{border-bottom:none}
   <div class="topbar-search">
     <span class="si">🔍</span>
     <input class="tsearch" id="global-search" placeholder="Buscar cliente, imóvel, local..." oninput="onSearch()">
+  </div>
+  <div class="mercado-chave" id="mercado-chave" role="group" aria-label="Mercado">
+    <button type="button" data-m="Brasil" data-c="BR" aria-label="Brasil" onclick="escolherMercado('Brasil')">Brasil</button><button type="button" data-m="Paraguai" data-c="PY" aria-label="Paraguai" onclick="escolherMercado('Paraguai')">Paraguai</button><button type="button" data-m="Todos" data-c="Todos" aria-label="Todos" onclick="escolherMercado('Todos')">Todos</button>
   </div>
   <div class="topbar-right">
     <!-- STATUS SUPABASE -->
@@ -977,50 +991,18 @@ tbody tr:last-child td{border-bottom:none}
     <!-- VIEW: EMAIL -->
     <div class="view" id="view-email" style="overflow-y:auto">
       <div class="email-scroll">
-        <div class="section-title">E-mail em <span>Massa</span></div>
-        <div class="em2-wrap">
+        <div class="section-title" id="em2-topo">Enviar e-mail em <span>Massa</span></div>
+        <div class="em2-linha em2-atalho"><button class="em2-sel-btn" onclick="document.getElementById('em2-reat').scrollIntoView({behavior:'smooth'})">🔁 Ir para "Reativar a base antiga"</button></div>
+        <style>.reat{background:var(--card,transparent);border:1px solid var(--border,#8884);border-radius:12px;padding:16px;margin-bottom:16px}.reat-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border,#8884)}.reat-sub,.reat-num,.reat-vazio{font-size:12px;color:var(--text2,inherit);overflow-wrap:anywhere}.reat-num,.reat-vazio{padding:8px 0}.reat-bts{display:flex;flex-wrap:wrap;gap:6px}.reat-tit{font-weight:700;margin:14px 0 6px}#reat-previa:not(:empty){margin-top:14px}#reat-previa table{min-width:0}#reat-previa .fi{width:100%;margin:4px 0 10px;font-size:16px}#reat-arte{margin-top:14px;overflow-x:auto}.reat-todos{margin:6px 0 12px}.reat-lote{padding:10px 0;font-weight:700}.reat-enviar{border-color:var(--gold);color:var(--gold);font-weight:700}@media(max-width:640px){.reat-todos{min-height:44px}.reat .em2-sel-btn{min-height:44px;font-size:14px;padding:8px 14px}}</style>
+                <div class="em2-wrap">
 
-          <!-- BLOCO 1: DESTINATÁRIOS -->
+          <!-- MODELO E FOTO -->
           <div class="em2-box">
-            <div class="em2-box-title">📋 Destinatários <span id="em2-cnt-badge" class="em2-cnt-badge"></span></div>
-            <div class="em2-tabs">
-              <button class="em2-tab active" onclick="em2Tab('crm',this)">👤 Leads do CRM</button>
-              <button class="em2-tab" onclick="em2Tab('csv',this)">📂 Upload CSV/TXT</button>
-              <button class="em2-tab" onclick="em2Tab('manual',this)">✏️ Digitar</button>
-            </div>
-
-            <!-- Tab CRM -->
-            <div class="em2-tab-panel active" id="em2-panel-crm">
-              <div class="em2-contacts-box" id="em2-crm-list"></div>
-            </div>
-
-            <!-- Tab CSV -->
-            <div class="em2-tab-panel" id="em2-panel-csv">
-              <div class="em2-upload-area" onclick="document.getElementById('em2-file').click()">
-                <div style="font-size:28px">📂</div>
-                <div class="em2-upload-lbl">Clique para selecionar arquivo CSV ou TXT</div>
-                <div class="em2-upload-info">Formato: nome,email — um por linha. Aceita até 1.000 contatos.</div>
-                <input type="file" id="em2-file" accept=".csv,.txt" onchange="em2LoadFile(event)">
-              </div>
-              <div class="em2-contacts-box" id="em2-csv-list"><div style="padding:12px;font-size:12px;color:var(--text3)">Nenhum arquivo carregado ainda.</div></div>
-            </div>
-
-            <!-- Tab Manual -->
-            <div class="em2-tab-panel" id="em2-panel-manual">
-              <div class="em2-manual-row">
-                <input class="em2-manual-input" id="em2-manual-nome" placeholder="Nome (opcional)">
-                <input class="em2-manual-input" id="em2-manual-email" placeholder="email@exemplo.com" style="flex:2">
-                <button class="em2-manual-add" onclick="em2AddManual()">＋ Adicionar</button>
-              </div>
-              <div class="em2-contacts-box" id="em2-manual-list"><div style="padding:12px;font-size:12px;color:var(--text3)">Nenhum contato adicionado ainda.</div></div>
-            </div>
-
-            <div class="em2-sel-row">
-              <button class="em2-sel-btn" onclick="em2SelAll(true)">✓ Todos</button>
-              <button class="em2-sel-btn" onclick="em2SelAll(false)">✕ Nenhum</button>
-              <button class="em2-sel-btn" onclick="em2SelComEmail()">📧 Só com e-mail</button>
-              <span class="em2-cnt-badge" id="em2-sel-cnt">0 selecionados</span>
-            </div>
+            <div class="em2-box-title">1. O e-mail</div>
+            <label class="em2-rot" for="em2-modelo">Modelo</label>
+            <div class="em2-linha"><select class="fi" id="em2-modelo" onchange="em2UsarModelo(this.value)"><option value="">Texto da tela</option></select><button class="em2-sel-btn" onclick="em2GuardarModelo()">Guardar como modelo</button><button class="em2-sel-btn" id="em2-apagar" onclick="em2ApagarModelo()" hidden>Apagar</button></div>
+            <img id="em2-foto-img" alt="Foto que vai no e-mail" hidden>
+            <div class="em2-linha"><button class="em2-sel-btn" id="em2-foto-bt" onclick="document.getElementById('em2-foto').click()">🖼️ Colocar uma foto</button><button class="em2-sel-btn" id="em2-foto-tirar" onclick="em2TirarFoto()" hidden>Tirar a foto</button><input type="file" id="em2-foto" accept="image/*" onchange="em2EscolherFoto(event)" hidden></div>
           </div>
 
           <!-- BLOCO 2: ASSUNTO -->
@@ -1047,9 +1029,51 @@ tbody tr:last-child td{border-bottom:none}
             </div>
           </div>
 
+          <!-- BLOCO 1: DESTINATÁRIOS -->
+          <div class="em2-box">
+            <div class="em2-box-title">2. Quem recebe <span id="em2-cnt-badge" class="em2-cnt-badge"></span></div>
+            <div class="em2-tabs">
+              <button class="em2-tab active" onclick="em2Tab('crm',this)">👤 Leads do CRM</button>
+              <button class="em2-tab" onclick="em2Tab('csv',this)">📂 Upload CSV/TXT</button>
+              <button class="em2-tab" onclick="em2Tab('manual',this)">✏️ Digitar</button>
+            </div>
+
+            <!-- Tab CRM -->
+            <div class="em2-tab-panel active" id="em2-panel-crm">
+              <button class="em2-send-btn em2-add" onclick="em2AbrirLeads()">➕ Adicionar leads</button>
+              <div class="em2-contacts-box" id="em2-crm-list"></div>
+            </div>
+
+            <!-- Tab CSV -->
+            <div class="em2-tab-panel" id="em2-panel-csv">
+              <div class="em2-upload-area" onclick="document.getElementById('em2-file').click()">
+                <div style="font-size:28px">📂</div>
+                <div class="em2-upload-lbl">Clique para selecionar arquivo CSV ou TXT</div>
+                <div class="em2-upload-info">Formato: nome,email — um por linha. Aceita até 1.000 contatos.</div>
+                <input type="file" id="em2-file" accept=".csv,.txt" onchange="em2LoadFile(event)">
+              </div>
+              <div class="em2-contacts-box" id="em2-csv-list"><div style="padding:12px;font-size:12px;color:var(--text3)">Nenhum arquivo carregado ainda.</div></div>
+            </div>
+
+            <!-- Tab Manual -->
+            <div class="em2-tab-panel" id="em2-panel-manual">
+              <div class="em2-manual-row">
+                <input class="em2-manual-input" id="em2-manual-nome" placeholder="Nome (opcional)">
+                <input class="em2-manual-input" id="em2-manual-email" placeholder="email@exemplo.com" style="flex:2">
+                <button class="em2-manual-add" onclick="em2AddManual()">＋ Adicionar</button>
+              </div>
+              <div class="em2-contacts-box" id="em2-manual-list"><div style="padding:12px;font-size:12px;color:var(--text3)">Nenhum contato adicionado ainda.</div></div>
+            </div>
+
+            <div class="em2-sel-row">
+              <button class="em2-sel-btn" onclick="em2SelAll(false)">Tirar todos</button>
+              <span class="em2-cnt-badge" id="em2-sel-cnt">0 selecionados</span>
+            </div>
+          </div>
+
           <!-- BLOCO 4: PRÉ-VISUALIZAÇÃO -->
           <div class="em2-box">
-            <div class="em2-box-title">👁 Pré-visualização</div>
+            <div class="em2-box-title">3. Conferir e enviar</div>
             <div style="margin-bottom:10px">
               <select class="fi" id="em2-prev-sel" onchange="em2UpdatePreview()" style="width:100%"><option value="">Selecione um destinatário para visualizar...</option></select>
             </div>
@@ -1058,11 +1082,12 @@ tbody tr:last-child td{border-bottom:none}
               <div class="em2-prev-subj" id="em2-prev-subj">Assunto: —</div>
               <div class="em2-prev-body" id="em2-prev-body">Sua mensagem aparecerá aqui...</div>
             </div>
-            <button class="em2-send-btn" onclick="em2EnviarEmails()">📨 Enviar E-mails via Gmail</button>
-            <div class="em2-note">Cada destinatário recebe um e-mail <strong>individual e personalizado</strong>. O Gmail abre uma aba por vez para você confirmar o envio.</div>
+            <button class="em2-send-btn" id="em2-enviar" onclick="em2EnviarEmails()">📨 Enviar E-mails</button><div class="em2-note" id="em2-andamento" role="status"></div>
+            <div class="em2-note">Cada destinatário recebe um e-mail <strong>individual e personalizado</strong>. Sai pelo seu Gmail, um por vez. Quem pediu para não receber fica de fora.</div>
           </div>
 
         </div>
+        <div id="em2-reat"><div class="reat"><div class="em2-box-title">🔁 Reativar a base antiga</div><div class="reat-sub">Confira o lote do dia e clique em Enviar: cada pessoa recebe o e-mail dela, com o nome, pelo seu Gmail. A resposta chega no seu Gmail. Quem responder sai da fila e aparece com o botão do WhatsApp.</div><div id="reat-corpo"></div><div id="reat-previa"></div></div></div>
       </div>
     </div>
 
@@ -1160,6 +1185,21 @@ tbody tr:last-child td{border-bottom:none}
   <div><span class="kbd">?</span> Este menu</div>
 </div>
 
+<!-- ADICIONAR LEADS AO E-MAIL -->
+<div class="modal-overlay" id="em2-leads" onclick="if(event.target===this)em2FecharLeads()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="em2-leads-tit">
+    <div class="modal-header"><div class="modal-title" id="em2-leads-tit">Adicionar leads</div><button class="modal-close" aria-label="Fechar" onclick="em2FecharLeads()">✕</button></div>
+    <div class="em2-filtros">
+      <input class="fi" type="search" id="em2-busca" placeholder="Buscar nome, e-mail, telefone..." aria-label="Buscar lead" oninput="em2FiltrarLeads()">
+      <select class="fi" id="em2-f-mercado" aria-label="Mercado" onchange="em2FiltrarLeads()"></select><select class="fi" id="em2-f-origem" aria-label="Origem" onchange="em2FiltrarLeads()"></select><select class="fi" id="em2-f-status" aria-label="Situação" onchange="em2FiltrarLeads()"></select>
+      <label class="em2-lead em2-tudo"><input type="checkbox" id="em2-todos" onchange="em2MarcarTodos(this.checked)"><span id="em2-todos-txt">Marcar todos</span></label>
+      <label class="em2-lead em2-tudo"><input type="checkbox" id="em2-f-marcados" onchange="em2FiltrarLeads()"><span>Ver só os marcados</span></label>
+    </div>
+    <div class="em2-leads-lista" id="em2-leads-lista"></div>
+    <div class="modal-footer"><button class="em2-send-btn" id="em2-pronto" onclick="em2FecharLeads()">Pronto</button></div>
+  </div>
+</div>
+
 <!-- IMOVEL MODAL -->
 <div class="modal-overlay" id="imovel-modal-overlay">
   <div class="modal">
@@ -1200,6 +1240,7 @@ tbody tr:last-child td{border-bottom:none}
         </div>
         <div class="fg"><label class="fl">Origem do Proprietário</label><input class="fi" id="im-origemprop" placeholder="Ex: Indicação, Tráfego"></div>
       </div>
+      <div class="fg"><label class="fl" for="im-mercado">Mercado</label><select class="fi" id="im-mercado"><option>Brasil</option><option>Paraguai</option></select></div>
       <div class="fg"><label class="fl">Permuta</label><input class="fi" id="im-permuta" placeholder="Ex: Aceita permuta por imóvel menor"></div>
       <div class="fg"><label class="fl">Parcelamento</label><input class="fi" id="im-parcelamento" placeholder="Ex: Aceita financiamento bancário"></div>
       <div class="fg"><label class="fl">Observação</label><textarea class="fi" id="im-obs" rows="3" placeholder="Observações gerais..." style="resize:vertical"></textarea></div>
@@ -1221,8 +1262,9 @@ tbody tr:last-child td{border-bottom:none}
       <div class="fg"><label class="fl">Telefone / WhatsApp</label><input type="tel" class="fi" id="f-tel" placeholder="47999999999" oninput="waPreview()"><div class="fi-info" id="wa-prev"></div></div>
       <div class="fg"><label class="fl">E-mail</label><input type="email" class="fi" id="f-email" placeholder="email@exemplo.com"></div>
       <div class="fg"><label class="fl">Origem</label>
-        <select class="fs" id="f-origem"><option value="">Selecione...</option><option>Site Busca Direta</option><option>Google</option><option>Instagram</option><option>TikTok</option><option>Indicação</option><option>Tráfego Imobiliária</option><option>Tráfego Próprio</option><option>Vitrine</option><option>Lista de contatos</option><option>Cliente Antigo</option><option>GPT</option><option>Vazio</option></select>
+        <select class="fs" id="f-origem" onchange="mercadoPeloCanal(this.value)"><option value="">Selecione...</option><option>Site Busca Direta</option><option>Google</option><option>Instagram</option><option>TikTok</option><option>Indicação</option><option>Tráfego Imobiliária</option><option>Tráfego Próprio</option><option>Vitrine</option><option>Lista de contatos</option><option>Cliente Antigo</option><option>GPT</option><option>Vazio</option><optgroup label="Canais do Brasil"><option>WhatsApp 47</option><option>Instagram @joaolucasjurere</option><option>Facebook Brasil</option><option>Site Brasil</option></optgroup><optgroup label="Canais do Paraguai"><option>WhatsApp +595</option><option>Instagram @joaolucasparaguay</option><option>Facebook João Lucas Paraguay</option><option>Site Paraguai</option></optgroup></select>
       </div>
+      <div class="fg"><label class="fl" for="f-mercado">Mercado</label><select class="fs" id="f-mercado"><option>Brasil</option><option>Paraguai</option></select></div>
       <div class="fg"><label class="fl">Imóvel Origem + Código</label><input type="text" class="fi" id="f-imorig" placeholder="Ex: Bravissima — COD001"></div>
       <div class="fg"><label class="fl">Imóvel Atual + Código</label><input type="text" class="fi" id="f-imatual" placeholder="Ex: Bravissima terreno"></div>
       <div class="fg"><label class="fl">Status</label>

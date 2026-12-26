@@ -3,6 +3,7 @@ import { S } from './estado.js';
 import { _sb } from './config.js';
 import { esc, semAcento, showToast } from './utilidades.js';
 import { tabelaConversas, tabelaMensagens, tabelaResumos } from './tabelas.js';
+import { doMercado, noMercado } from './mercado.js';
 import { numeros, porOrigem, duracao, PERIODO_DIAS } from './numeros.js';
 
 const MOSTRAR = 30;
@@ -29,7 +30,7 @@ export async function renderConversas() {
   let conversas, mensagens, resumos = [], semResumos = false;
   try {
     [conversas, mensagens] = await Promise.all([
-      lerTudo(() => tabelaConversas().select('id,user_id,canal,cliente_id,contato_nome,ultima_mensagem_em').eq('user_id', eu).order('ultima_mensagem_em', { ascending: false, nullsFirst: false }).order('id')),
+      lerTudo(() => tabelaConversas().select('id,user_id,canal,cliente_id,contato_nome,ultima_mensagem_em,mercado').eq('user_id', eu).order('ultima_mensagem_em', { ascending: false, nullsFirst: false }).order('id')),
       lerTudo(() => tabelaMensagens().select('conversa_id,user_id,direcao,enviada_em').eq('user_id', eu).gte('enviada_em', desde).order('enviada_em').order('id')),
     ]);
   } catch (e) {
@@ -43,9 +44,10 @@ export async function renderConversas() {
   if (meu !== pedido) return;
 
   // o admin le tudo; o painel e do proprio usuario
-  const minhas = conversas.filter(c => !eu || !c.user_id || c.user_id === eu);
+  const minhas = doMercado(conversas.filter(c => !eu || !c.user_id || c.user_id === eu));
+  const porCliente = new Map(S.DB.map(c => [c.id, c]));
   const ids = new Set(minhas.map(c => c.id));
-  const n = numeros({ mensagens: mensagens.filter(m => ids.has(m.conversa_id)), resumos, visitas: S.VIS.filter(v => !eu || !v.userId || v.userId === eu) });
+  const n = numeros({ mensagens: mensagens.filter(m => ids.has(m.conversa_id)), resumos, visitas: S.VIS.filter(v => (!eu || !v.userId || v.userId === eu) && noMercado(porCliente.get(v.clienteId))) });
   elNum.innerHTML = [
     ['Conversas', n.conversas],
     ['Atendidas', n.taxa == null ? '—' : n.taxa + '%'],
@@ -54,11 +56,10 @@ export async function renderConversas() {
     ['Qualificados', semResumos ? '—' : n.qualificados],
     ['Visitas', n.visitas],
   ].map(([l, v]) => `<div class="stat-card stat-gold"><div class="stat-val">${esc(String(v))}</div><div class="stat-lbl">${l}</div></div>`).join('');
-  document.getElementById('dash-origens').innerHTML = porOrigem(S.DB.filter(c => !eu || !c.userId || c.userId === eu))
+  document.getElementById('dash-origens').innerHTML = porOrigem(doMercado(S.DB).filter(c => !eu || !c.userId || c.userId === eu))
     .map(([o, q]) => `<div class="conv-item"><div class="conv-val">${q}</div><div class="conv-lbl">${esc(o)}</div></div>`).join('');
 
   const porId = new Map(resumos.map(r => [r.conversa_id, r]));
-  const clientes = new Map(S.DB.map(c => [c.id, c]));
   const todas = minhas.filter(c => porId.has(c.id) || !c.cliente_id).sort((a, b) => !!a.cliente_id - !!b.cliente_id);   // sem cliente primeiro
   // o painel se redesenha sozinho: guarda o que o corretor estava digitando
   const digitado = new Map([...elLista.querySelectorAll('.conversa-busca')].filter(i => i.value || i === document.activeElement)
@@ -67,7 +68,7 @@ export async function renderConversas() {
   const lista = todas.filter((c, k) => k < mostrando || digitado.has(c.id));
   if (!lista.length) { elLista.innerHTML = vazio('Nenhuma conversa esperando'); return; }
   elLista.innerHTML = lista.map(c => {
-    const r = porId.get(c.id), cli = clientes.get(c.cliente_id);
+    const r = porId.get(c.id), cli = porCliente.get(c.cliente_id);
     return `<div class="ait conversa-item" data-id="${esc(c.id)}"><div class="ait-info"><div class="ait-name">${esc(cli?.nome || c.contato_nome || 'Sem nome')} · ${esc(c.canal)}${r?.qualificado ? ' · ✅ qualificado' : ''}</div>
       <div class="ait-sub" style="white-space:pre-wrap">${esc(r?.resumo || 'Sem resumo ainda')}</div>
       ${c.cliente_id ? '' : '<input class="conversa-busca" placeholder="Ligar a um cliente: nome ou telefone" style="width:100%;margin-top:6px"><div class="conversa-achados"></div>'}</div></div>`;

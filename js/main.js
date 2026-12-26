@@ -1,5 +1,6 @@
 import './estado.js';
 import './config.js';
+import './mercado.js';
 import './login.js';
 import './clientes.js';
 import './painel.js';

@@ -21,7 +21,7 @@ test('10 mil: chegam todos, a tela desenha 200 por vez e a busca acha o último'
   await page.evaluate(() => setLayout('c'));
   await expect(page.locator('#fc-list .litem')).toHaveCount(200);
   await expect(page.locator('#fc-count')).toHaveText('10000');
-  await page.evaluate(() => { goTo('email'); initEmail(); });
+  await page.evaluate(() => { goTo('email'); initEmail(); em2SelAll(true); });
   expect(await page.evaluate(() => em2GetSelected().length)).toBe(10000);
   expect(rede.escritas).toEqual([]);
 });
