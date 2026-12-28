@@ -95,12 +95,12 @@ test('"Tirar todos" vale para quem a chave do topo esconde', async ({ page }) =>
   await abrir(page); await page.evaluate(() => em2SelAll(true)); const chave = m => page.locator(`#mercado-chave button[data-m="${m}"]`).click(); await chave('Brasil'); await page.evaluate(() => em2SelAll(false)); await chave('Todos'); expect(await page.evaluate(() => em2GetSelected().length)).toBe(0);
 });
 test('modelo abrindo devagar: nao envia o texto velho; voltar para "Texto da tela" cancela', async ({ page }) => {
-  const r = await abrir(page, { modelos: [{ nome: 'massa|M', assunto: 'Novo', corpo: 'Texto novo', foto: null }] }); await expect(page.locator('#em2-modelo option')).toHaveCount(3); let soltar; const espera = new Promise(x => { soltar = x; });
+  const r = await abrir(page, { modelos: [{ nome: 'massa|M', assunto: 'Novo', corpo: 'Texto novo', foto: null }] }); await expect(page.locator('#em2-modelo option')).toHaveCount(4); let soltar; const espera = new Promise(x => { soltar = x; });
   await page.route('**/rest/v1/email_modelos?select=foto**', async x => { await espera; return x.fallback(); }); await page.evaluate(() => em2SelAll(true)); await page.selectOption('#em2-modelo', 'massa|M'); await enviar(page); await expect(page.locator('#toast')).toContainText('ainda está abrindo');
   await page.selectOption('#em2-modelo', ''); soltar(); await page.waitForTimeout(200); await expect(page.locator('#em2-corpo')).not.toHaveValue('Texto novo'); expect(r.saiu).toEqual([]);
 });
 test('foto guardada adulterada nao entra na previa', async ({ page }) => {
-  await abrir(page, { modelos: [{ nome: 'massa|M', assunto: 'a', corpo: 'b', foto: 'data:image/jpeg;base64,x" onerror="window.__x=1' }] }); await expect(page.locator('#em2-modelo option')).toHaveCount(3); await page.selectOption('#em2-modelo', 'massa|M'); await expect(page.locator('#toast')).toContainText('Não consegui abrir este modelo'); expect(await page.evaluate(() => window.__x)).toBeUndefined();
+  await abrir(page, { modelos: [{ nome: 'massa|M', assunto: 'a', corpo: 'b', foto: 'data:image/jpeg;base64,x" onerror="window.__x=1' }] }); await expect(page.locator('#em2-modelo option')).toHaveCount(4); await page.selectOption('#em2-modelo', 'massa|M'); await expect(page.locator('#toast')).toContainText('Não consegui abrir este modelo'); expect(await page.evaluate(() => window.__x)).toBeUndefined();
 });
 test('Boas Festas pronto: primeiro nome no assunto e no texto; nome estranho sai sem nome', async ({ page }) => {
   const r = await abrir(page, { clientes: [L('a', { nome: 'MARIA DA SILVA' }), L('b', { nome: '+55 48 9' })] }); page.on('dialog', d => d.accept()); await page.selectOption('#em2-modelo', 'pronto|Boas Festas'); await expect(page.locator('#em2-apagar')).toBeHidden();
@@ -127,7 +127,7 @@ test('modelo pronto tira a foto anterior; "Texto da tela" devolve texto, assunto
 const MODELOS = () => [{ nome: 'massa|M', assunto: 'AM', corpo: 'CM', foto: '' }, { nome: 'massa|K', assunto: 'AK', corpo: 'CK', foto: '' }];
 const usar = async (page, n) => { await page.selectOption('#em2-modelo', n); await page.waitForTimeout(150); };
 const corpoE = (page, t) => expect(page.locator('#em2-corpo')).toHaveValue(t);
-async function comModelos(page) { const r = await abrir(page, { modelos: MODELOS() }); await expect(page.locator('#em2-modelo option')).toHaveCount(4); await page.fill('#em2-assunto', 'Meu'); await page.fill('#em2-corpo', 'ANTIGO'); return r; }
+async function comModelos(page) { const r = await abrir(page, { modelos: MODELOS() }); await expect(page.locator('#em2-modelo option')).toHaveCount(5); await page.fill('#em2-assunto', 'Meu'); await page.fill('#em2-corpo', 'ANTIGO'); return r; }
 const reabrir = async page => { await page.evaluate(() => { goTo('dashboard'); goTo('email'); }); await page.waitForTimeout(250); };
 const erro500 = x => x.fulfill({ status: 500, contentType: 'application/json', json: { message: 'x' } });
 test('modelo mudado: pergunta antes de trocar; "nao" fica, "sim" devolve o texto dele', async ({ page }) => {

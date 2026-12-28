@@ -5,7 +5,7 @@ import { S } from './estado.js';
 import { noMercado } from './mercado.js';
 import { buildWA, esc, showToast } from './utilidades.js';
 import { calcNota, temTelefone } from './nota.js';
-import { apagarModelo, enviarEmail, guardarModelo, lerModelos, pausa, resumoLote } from './envio.js';
+import { apagarModelo, enviarEmail, guardarModelo, lerModelos, pausa, resumoLote, telaAcesa } from './envio.js';
 import { tabelaClientes, tabelaFollowUps, tabelaInteracoes } from './tabelas.js';
 
 export const LOTE_DO_DIA = 30;
@@ -233,7 +233,7 @@ export async function reatEnviarTodos() {
   const fila = [...atual]; let semNota = false;
   if (!confirm(`Enviar agora ${fila.length} e-mail(s) pelo seu Gmail, um por um? Cada pessoa recebe só o dela.`)) return;
   if (lote || gravando) return; lote = { total: fila.length, feitos: 0, parar: false }; let enviados = 0; const naoFoi = [], duvidas = []; resultado = '';
-  const segurar = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', segurar);
+  const segurar = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', segurar); const apagarTela = telaAcesa();
   try {
     reatFechar(); desenhar();
     for (const x of fila) {
@@ -244,7 +244,7 @@ export async function reatEnviarTodos() {
       lote.feitos++; if (r.parar) break; desenhar();
       if (r.ok && lote.feitos < lote.total && !lote.parar) await pausa();
     }
-  } finally { window.removeEventListener('beforeunload', segurar); lote = null;
+  } finally { window.removeEventListener('beforeunload', segurar); apagarTela(); lote = null;
     resultado = resumoLote(enviados, naoFoi, duvidas) + (semNota ? ' Parei: o último saiu, mas não consegui anotar. Clique em Enviar de novo: o CRM só anota, não repete.' : '');
     desenhar(); if (redesenhar) { redesenhar = false; renderReativacao(); }
   }

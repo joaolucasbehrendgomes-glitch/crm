@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Realtor Pro">
@@ -10,8 +10,9 @@
 <meta name="theme-color" content="#0e1016">
 <meta name="description" content="CRM profissional para corretores de imóveis — João Lucas CRECI/SC 49.088-F">
 <meta name="application-name" content="Realtor Pro CRM">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230e1016'/%3E%3Ctext x='96' y='130' font-family='serif' font-size='110' text-anchor='middle' fill='%23e2b84b'%3E🏠%3C/text%3E%3C/svg%3E">
-<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22Realtor%20Pro%20CRM%22%2C%22short_name%22%3A%22Realtor%20Pro%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230e1016%22%2C%22theme_color%22%3A%22%230e1016%22%2C%22orientation%22%3A%22portrait%22%7D">
+<link rel="apple-touch-icon" sizes="180x180" href="img/icone-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Realtor Pro CRM</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Playfair+Display:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
@@ -28,14 +29,19 @@ body.dark{--bg:#0e1016;--bg2:#13161f;--bg3:#1a1e2a;--bg4:#222736;--border:#23283
 body.light{background:#f5f0e8;color:#1c1917}
 body.light{--bg:#f5f0e8;--bg2:#ffffff;--bg3:#f0ebe0;--bg4:#e8e0d0;--border:#e2d9cc;--border2:#d4c9b8;--text:#1c1917;--text2:#78716c;--text3:#a8a29e;--card-bg:#ffffff;--input-bg:#f0ebe0}
 
+/* ===== TELA CHEIA NO IPHONE (atalho da Tela de Inicio) ===== */
+body{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body.light .topbar{background:linear-gradient(#0e1016 env(safe-area-inset-top),var(--bg2) 0)}
+
 /* ===== SHARED COLORS ===== */
 :root{
   --gold:#e2b84b;--gold2:#f5cc6a;--gold-dim:#8a6f2e;
+  --topo:56px;--baixo:52px;
   --green:#34d399;--red:#f87171;--amber:#fbbf24;--orange:#fb923c;--blue:#60a5fa;--purple:#a78bfa;
 }
 
 /* ===== TOPBAR ===== */
-.topbar{min-height:56px;height:calc(56px + env(safe-area-inset-top));background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:env(safe-area-inset-top) 14px 0;gap:10px;flex-shrink:0;z-index:200;position:relative}
+.topbar{min-height:var(--topo);height:calc(var(--topo) + env(safe-area-inset-top));background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:env(safe-area-inset-top) 14px 0;gap:10px;flex-shrink:0;z-index:200;position:relative}
 .logo-dm{font-family:'DM Serif Display',serif;font-size:17px;color:var(--gold);white-space:nowrap}
 .logo-dm small{font-family:'DM Sans',sans-serif;font-size:10px;color:var(--text3);display:block;letter-spacing:1px;text-transform:uppercase;margin-top:-2px}
 .logo-sy{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;letter-spacing:1px;white-space:nowrap}
@@ -374,15 +380,15 @@ tbody tr:last-child td{border-bottom:none}
 .b-fraco{background:#7f1d1d20;color:var(--red);border-color:#7f1d1d}
 
 /* ===== TOAST ===== */
-.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(60px);background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:9px 18px;border-radius:8px;font-size:13px;z-index:2000;transition:transform .3s;pointer-events:none;box-shadow:0 4px 20px rgba(0,0,0,.4)}
-.toast.show{transform:translateX(-50%) translateY(0)}
+.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(60px);background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:9px 18px;border-radius:8px;font-size:13px;z-index:2000;transition:transform .3s,visibility .3s;visibility:hidden;pointer-events:none;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.toast.show{visibility:visible;transform:translateX(-50%) translateY(0)}
 .toast.success{border-color:#064e3b;color:var(--green)}
 .toast.error{border-color:#7f1d1d;color:var(--red)}
 .toast.info{border-color:#1e3a5f;color:var(--blue)}
 
 /* ===== BOTTOM NAV (mobile) ===== */
 .bottom-nav{display:none;min-height:60px;height:calc(60px + env(safe-area-inset-bottom));background:var(--bg2);border-top:1px solid var(--border);flex-shrink:0;padding-bottom:env(safe-area-inset-bottom)}
-.bnav-inner{display:flex;height:100%}
+.bnav-inner{display:flex;height:100%;width:100%}
 .bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--text3);border:none;background:none;font-family:'DM Sans',sans-serif;transition:color .2s}
 .bnav-item.active{color:var(--gold)}
 .bnav-icon{font-size:20px}
@@ -393,7 +399,7 @@ tbody tr:last-child td{border-bottom:none}
 
 /* ===== RESPONSIVE ===== */
 @media(max-width:900px){
-  .sidebar{position:fixed;top:0;bottom:0;left:0;transform:translateX(-100%);z-index:150;width:210px}
+  .sidebar{position:fixed;top:0;bottom:0;left:0;transform:translateX(-100%);z-index:150;width:210px;padding:calc(var(--topo) + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom)}
   .sidebar.open{transform:translateX(0)}
   .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:140}
   .sidebar-overlay.open{display:block}
@@ -416,7 +422,7 @@ tbody tr:last-child td{border-bottom:none}
   .bnav-lbl{display:none}
   .bnav-item{gap:0}
   .bnav-icon{font-size:22px}
-  .bottom-nav{min-height:52px;height:calc(52px + env(safe-area-inset-bottom))}
+  .bottom-nav{min-height:var(--baixo);height:calc(var(--baixo) + env(safe-area-inset-bottom))}
   /* Toast sobe para não tapar conteúdo */
   .toast{bottom:calc(60px + env(safe-area-inset-bottom))}
 }
@@ -438,7 +444,7 @@ tbody tr:last-child td{border-bottom:none}
 @media(max-width:480px){
   .stats-grid{grid-template-columns:repeat(3,1fr)}
   .stat-val{font-size:22px}
-  .topbar{padding:0 10px;gap:7px}
+  .topbar{padding:env(safe-area-inset-top) 10px 0;gap:7px}
   .board{grid-template-columns:repeat(2,220px)}
   .modal{border-radius:10px}
   .login-box{padding:28px 20px;border-radius:12px}
@@ -630,7 +636,7 @@ tbody tr:last-child td{border-bottom:none}
 .em2-prev-subj{font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
 .em2-prev-body{background:#fff;border-radius:8px;padding:16px;overflow-x:auto}
 .em2-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}.em2-linha .fi{flex:1;min-width:180px}.em2-rot{font-size:12px;color:var(--text3)}#em2-foto-img{display:block;max-width:100%;max-height:220px;border-radius:8px;margin:4px 0 8px}#em2-foto-img[hidden]{display:none}
-.em2-add{margin-bottom:10px}.em2-vazio{padding:12px;font-size:13px;color:var(--text3)}.em2-tirar{background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;min-width:32px;min-height:32px}.em2-tirar:hover{color:var(--red)}
+@media(max-width:900px){.em2-sel-btn,.em2-tab,.em2-var{min-height:40px;font-size:13px;padding:8px 12px}.em2-manual-row{flex-wrap:wrap}.em2-manual-input,.em2-manual-add{min-height:44px;font-size:14px}.em2-var{display:inline-flex;align-items:center}}.em2-pronta{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border-color:var(--gold-dim)}#em2-prontos{display:grid;gap:12px}#em2-prontos[hidden]{display:none}.em2-add{margin-bottom:10px}.em2-vazio{padding:12px;font-size:13px;color:var(--text3)}.em2-tirar{background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;min-width:32px;min-height:32px}.em2-tirar:hover{color:var(--red)}
 #em2-leads .modal{height:90vh;height:90dvh}#em2-leads .modal-header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}#em2-leads .modal-title{margin:0}#em2-leads .modal-close{background:none;border:none;color:var(--text2);font-size:20px;width:44px;height:44px;cursor:pointer}#em2-leads .modal-footer{margin-top:0;padding:12px 18px}.em2-filtros{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 18px;border-bottom:1px solid var(--border)}.em2-filtros .fi{width:100%;min-width:0}.em2-filtros>input{grid-column:1/-1}.em2-filtros .em2-tudo{padding:6px 0;border:0;font-size:13px}.em2-filtros .em2-tudo:nth-of-type(1){grid-column:1/3}
 .em2-leads-lista{flex:1;min-height:0;overflow-y:auto}.em2-lead{display:flex;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--border);cursor:pointer;color:var(--text)}.em2-lead:hover{background:var(--bg3)}.em2-tudo:hover{background:none}.em2-lead input{width:20px;height:20px;flex-shrink:0;accent-color:var(--gold);cursor:pointer}.em2-lead-txt{display:flex;flex-direction:column;min-width:0;font-size:14px}.em2-lead-txt span,.em2-lead-txt small{font-size:12px;color:var(--text2);overflow-wrap:anywhere}.em2-lead.fora{opacity:.5;cursor:not-allowed}
 @media(max-width:640px){.em2-filtros{grid-template-columns:1fr 1fr}.em2-filtros .em2-tudo{grid-column:1/-1}#em2-f-status{grid-column:1/-1}#em2-crm-list .em2-contact-item{display:grid;grid-template-columns:1fr 44px;gap:0 8px}#em2-crm-list .em2-contact-email{grid-row:2;color:var(--text2);overflow-wrap:anywhere}#em2-crm-list .em2-tirar{grid-row:1/3;grid-column:2}.em2-filtros .fi,.em2-box .fi{font-size:16px!important}.em2-box .em2-sel-btn,.em2-atalho .em2-sel-btn{min-height:44px;font-size:14px;padding:8px 14px}.em2-tirar{min-width:44px;min-height:44px}}
@@ -688,6 +694,56 @@ tbody tr:last-child td{border-bottom:none}
 /* Perfil usuário */
 .perfil-section{padding:20px;max-width:500px}
 .perfil-avatar{width:64px;height:64px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#1a1200;margin-bottom:16px}
+/* ===== QUALQUER APARELHO (28/12): celular e tablet, em pe e deitado ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overscroll-behavior:none}
+button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:manipulation}
+/* janelas que estavam sem fundo e sem botoes */
+.modal-box{background:var(--bg2);color:var(--text);border:1px solid var(--border2);border-radius:14px;width:100%;margin:auto;max-height:90vh;max-height:90dvh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.modal-box .modal-header{position:sticky;top:0;background:var(--bg2);z-index:1;font-size:16px;font-weight:600}
+.modal-header .modal-title{margin:0}
+.modal>.modal-title{padding:18px 16px 0;margin-bottom:4px}
+.modal-close{background:none;border:none;color:var(--text2);font-size:20px;width:44px;height:44px;margin:-8px -10px -8px 0;cursor:pointer;flex-shrink:0}
+.btn-cancel,.btn-secondary{background:transparent;border:1px solid var(--border2);color:var(--text2);padding:8px 16px;border-radius:7px;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.btn-save,.btn-primary{background:var(--gold);color:#000;border:none;padding:8px 20px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif}
+.btn-save:hover,.btn-primary:hover{background:var(--gold2)}
+/* dedo: letra de 16px (o iPhone nao da zoom sozinho) e alvos de pelo menos 40px */
+@media(max-width:900px),(pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{font-size:16px !important;min-height:44px}
+  select{-webkit-appearance:none;appearance:none;padding-right:32px !important;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a8f9c' stroke-width='2'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important}
+  .menu-toggle,.btn-theme,.btn-add,.user-badge,.fclear,.act-btn,.del-btn,.kcard-del,.litem-del,.exp-btn,.hist-add-btn,.nota-save-btn,.hist-form-save,.mf-cancel,.mf-save,.btn-cancel,.btn-save,.btn-primary,.btn-secondary,.dbt,.em2-sel-btn,.em2-tab{min-height:44px;min-width:44px}
+  .mercado-chave button{min-height:40px;min-width:36px}
+  .dbt,.wa-pill,.wa{display:inline-flex;align-items:center;justify-content:center;min-height:40px}
+  .wa-pill,.wa{padding:0 12px}.wa{padding-left:0}
+  .fchip,.chip,.lchip{min-height:36px;display:inline-flex;align-items:center;padding:6px 11px;font-size:13px}
+  .litem-del{margin:0 -8px -8px 0}.act-btn,.del-btn{font-size:15px}
+  #sec-admin td button,td>button{min-height:40px;min-width:40px}
+  .wa-pill,.wa{white-space:nowrap}
+  .confirm-input::placeholder{letter-spacing:0;font-size:14px}
+  .form-grid,.modal-body,.modal-box{overflow-x:hidden}
+}
+/* a busca some no computador estreito e no celular: no celular ela vira uma segunda linha na tela de clientes */
+@media(min-width:601px) and (max-width:900px){.topbar-search{display:block}}
+@media(min-width:601px) and (max-width:700px){#logo-area{display:none}}
+@media(max-width:600px){
+  body:has(#view-clientes.active):not(:has(#detail-pane.open)){--topo:108px}
+  body:has(#view-clientes.active):not(:has(#detail-pane.open)) .topbar{flex-wrap:wrap;align-content:center;row-gap:6px}
+  body:has(#view-clientes.active):not(:has(#detail-pane.open)) .topbar-search{display:block;order:9;flex:1 0 100%;max-width:none}
+  .conv-total{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
+  .funil-step-name{width:84px}.funil-arrow{padding-left:122px}
+  .modal-overlay{padding-left:8px;padding-right:8px}
+  .tbl-filters{display:grid;grid-template-columns:1fr 1fr;width:100%}.tbl-filters .fsel{min-width:0;width:100%}
+}
+@media(max-width:380px){.topbar{gap:4px;padding-left:6px;padding-right:6px}.menu-toggle{min-width:38px}.user-badge{min-width:0}.user-badge>span:last-of-type{display:none}}
+@media(max-width:700px){
+  .board{display:flex;scroll-snap-type:x mandatory}
+  .col{flex:0 0 min(84vw,320px);scroll-snap-align:start}
+  .col-body{max-height:calc(100vh - 260px);max-height:calc(100dvh - var(--topo) - var(--baixo) - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
+@media(min-width:600px) and (max-width:900px){:root{--baixo:58px}.bnav-lbl{display:block}.bnav-item{gap:2px}.bnav-icon{font-size:20px}}
+/* celular deitado: barras mais baixas, para sobrar tela */
+@media(max-height:480px){:root{--topo:50px;--baixo:44px}.bnav-lbl{display:none}.modal-header,.modal-footer{padding-top:10px;padding-bottom:10px}.sidebar .nav-item{padding-top:7px;padding-bottom:7px}.list-header{padding:6px 10px}.filter-chips{flex-wrap:nowrap;overflow-x:auto;margin-top:0}.fchip{flex-shrink:0}}
 </style>
 
 </head>
@@ -995,6 +1051,7 @@ tbody tr:last-child td{border-bottom:none}
         <div class="em2-linha em2-atalho"><button class="em2-sel-btn" onclick="document.getElementById('em2-reat').scrollIntoView({behavior:'smooth'})">🔁 Ir para "Reativar a base antiga"</button></div>
         <style>.reat{background:var(--card,transparent);border:1px solid var(--border,#8884);border-radius:12px;padding:16px;margin-bottom:16px}.reat-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border,#8884)}.reat-sub,.reat-num,.reat-vazio{font-size:12px;color:var(--text2,inherit);overflow-wrap:anywhere}.reat-num,.reat-vazio{padding:8px 0}.reat-bts{display:flex;flex-wrap:wrap;gap:6px}.reat-tit{font-weight:700;margin:14px 0 6px}#reat-previa:not(:empty){margin-top:14px}#reat-previa table{min-width:0}#reat-previa .fi{width:100%;margin:4px 0 10px;font-size:16px}#reat-arte{margin-top:14px;overflow-x:auto}.reat-todos{margin:6px 0 12px}.reat-lote{padding:10px 0;font-weight:700}.reat-enviar{border-color:var(--gold);color:var(--gold);font-weight:700}@media(max-width:640px){.reat-todos{min-height:44px}.reat .em2-sel-btn{min-height:44px;font-size:14px;padding:8px 14px}}</style>
                 <div class="em2-wrap">
+          <div id="em2-prontos" hidden></div>
 
           <!-- MODELO E FOTO -->
           <div class="em2-box">
@@ -1026,6 +1083,7 @@ tbody tr:last-child td{border-bottom:none}
               <span class="em2-var" onclick="em2InsertVar('{imovel}')">🏠 {imovel}</span>
               <span class="em2-var" onclick="em2InsertVar('{local}')">📍 {local}</span>
               <span class="em2-var" onclick="em2InsertVar('{link}')">🔗 {link}</span>
+              <span class="em2-var" onclick="em2InsertVar('{foto}')">🖼️ {foto}</span>
             </div>
           </div>
 
@@ -1073,7 +1131,7 @@ tbody tr:last-child td{border-bottom:none}
 
           <!-- BLOCO 4: PRÉ-VISUALIZAÇÃO -->
           <div class="em2-box">
-            <div class="em2-box-title">3. Conferir e enviar</div>
+            <div class="em2-box-title" id="em2-conferir">3. Conferir e enviar</div>
             <div style="margin-bottom:10px">
               <select class="fi" id="em2-prev-sel" onchange="em2UpdatePreview()" style="width:100%"><option value="">Selecione um destinatário para visualizar...</option></select>
             </div>

@@ -2,7 +2,7 @@
 import { doMercado } from './mercado.js';
 import { S } from './estado.js';
 import { esc, escObj, showToast } from './utilidades.js';
-import { apagarModelo, enviarEmail, guardarModelo, lerFoto, lerModelos, pausa, resumoDe, resumoLote } from './envio.js';
+import { apagarModelo, enviarEmail, guardarModelo, lerFoto, lerModelos, pausa, resumoDe, resumoLote, telaAcesa } from './envio.js';
 import { lerMarcas, porNome, quemSaiu } from './reativacao.js';
 import { mercadoDe } from './mercado.js';
 import { goTo } from './utilidades.js';
@@ -76,7 +76,7 @@ export function em2ApplyVars(template, contato) {
 // Inicializar email ao abrir aba
 export function initEmail() {
   // Carregar template salvo
-  const corpo = document.getElementById('em2-corpo'); corpo.value = em2GetTemplate(); corpo.dataset.pronto = '1';
+  const corpo = document.getElementById('em2-corpo'); if (!carregado) corpo.value = em2GetTemplate(); corpo.dataset.pronto = '1';   // com modelo aberto, a tela ja tem o texto certo
   // Sincronizar contatos do CRM
   em2SyncCRM();
   em2RenderAll();
@@ -181,12 +181,12 @@ export function em2Para(id) {
 }
 
 // ---- modelos guardados e foto ----
-const MASSA = 'massa|'; let modelosMassa = {}, foto = null, pedidoModelo = 0, abrindoModelo = false;
+const MASSA = 'massa|', LISTA = 'lista|'; let modelosMassa = {}, listas = {}, foto = null, pedidoModelo = 0, abrindoModelo = false;
 // carregado = o modelo como abriu (null: o texto da tela e dele); rascunho = o que estava na tela antes do primeiro modelo. Sem modelo aberto nunca ha rascunho
 let carregado = null, rascunho = null;
 const tela = () => ({ assunto: campo('em2-assunto').value, corpo: campo('em2-corpo').value, foto });
 const mudou = () => { const x = tela(); return !!carregado && ['assunto', 'corpo', 'foto'].some(k => x[k] !== carregado[k]); };
-const abrir = (nome, m) => { if (!carregado) rascunho = tela(); por(m); carregado = { nome, ...tela() }; campo('em2-modelo').value = nome; };
+const abrir = (nome, m) => { if (!carregado) rascunho = tela(); por(m); carregado = { nome, ...tela() }; campo('em2-modelo').value = nome; em2UpdatePreview(); };
 const voltar = () => { if (rascunho) por(rascunho); rascunho = carregado = null; };
 const por = m => { campo('em2-assunto').value = m.assunto; campo('em2-corpo').value = m.corpo; porFoto(m.foto || null); };
 const PRONTOS = { 'pronto|Boas Festas': { assunto: 'Boas festas, {nome}!', corpo: `Olá, {nome}!
@@ -198,23 +198,65 @@ Se comprar, vender ou investir em um imóvel estiver nos seus planos, é só res
 Abraço,
 João Lucas
 Corretor de Imóveis, CRECI/SC 49.088-F
-www.joaolucasjurere.com.br` } };
+www.joaolucasjurere.com.br` },
+'pronto|Ano Novo 2027': { foto: 'img/ano-novo-2027.jpg', assunto: '{nome}, um 2027 de grandes conquistas!', corpo: `Oi, {nome}, tudo bem? Estava lembrando de ti, como tu estás? Tudo bem contigo e a família?
+
+Espero que o teu Natal tenha sido maravilhoso. Quero te desejar um 2027 cheio de saúde, repleto de boas conquistas, boas energias, muito amor, paz e união.
+
+Então é isso, {nome}! Espero que esteja tudo maravilhosamente bem contigo e a família. Se precisares de algo, sabes que tens um amigo e corretor de imóveis aqui. E em caso de qualquer dúvida ou sugestão no futuro próximo, estando ao meu alcance, podes contar comigo. Fica à vontade para me chamar por aqui, me ligar ou me chamar no WhatsApp, e até nas minhas redes sociais.
+
+{foto}
+
+Um grande abraço para ti e a família. Mais uma vez, um feliz e próspero Ano Novo!
+
+João Lucas
+Especialista em imóveis de alto padrão
+WhatsApp: (48) 9 9134-6113
+CRECI-SC 49088` } };
+const fotoDoSite = async caminho => {
+  const r = await fetch(caminho); if (!r.ok) throw new Error('foto'); const b = await r.blob();
+  return new Promise((ok, erro) => { const l = new FileReader(); l.onload = () => ok('data:image/jpeg;base64,' + String(l.result).split(',')[1]); l.onerror = erro; l.readAsDataURL(b); });
+};
 const nomeDe = v => v.slice(v.indexOf('|') + 1);
 export async function em2LerModelos() {
-  try { modelosMassa = Object.fromEntries(Object.entries(await lerModelos()).filter(([n]) => n.startsWith(MASSA))); } catch (e) { /* ficam os que ja tinha lido, os prontos e o texto que esta na tela */ }
+  try { const l = Object.entries(await lerModelos()), so = p => Object.fromEntries(l.filter(([n]) => n.startsWith(p))); modelosMassa = so(MASSA); listas = so(LISTA); } catch (e) { /* ficam os que ja tinha lido, os prontos e o texto que esta na tela */ }
+  desenharProntos();
   const sel = campo('em2-modelo'), cur = sel.value;
   sel.innerHTML = '<option value="">Texto da tela</option>' + [...Object.keys(modelosMassa), ...Object.keys(PRONTOS)].map(n => `<option value="${esc(n)}">${esc(nomeDe(n))}${PRONTOS[n] ? ' (pronto)' : ''}</option>`).join(''); const quer = carregado?.nome || cur; sel.value = modelosMassa[quer] || PRONTOS[quer] ? quer : '';
-  if (carregado && !sel.value) { if (mudou()) rascunho = carregado = null; else voltar(); }   // o modelo aberto foi apagado em outro aparelho
+  if (carregado && !sel.value) { if (mudou()) { rascunho = carregado = null; em2UpdatePreview(); } else voltar(); }   // o modelo aberto foi apagado em outro aparelho
   campo('em2-apagar').hidden = !modelosMassa[sel.value];
+}
+// envio pronto = linha "lista|<nome>" em email_modelos: assunto = o modelo a abrir, corpo = os ids das fichas. Abrir so prepara a tela: quem envia e o corretor, no botao de sempre
+const idsDe = n => listas[n].corpo.split(/[\s,]+/).filter(Boolean);
+function desenharProntos() {
+  const el = campo('em2-prontos'), ns = Object.keys(listas); el.hidden = !ns.length;
+  el.innerHTML = ns.map(n => `<div class="em2-box em2-pronta"><div><b>📨 ${esc(nomeDe(n))}</b><div class="reat-sub">E-mail pronto para ${idsDe(n).length} pessoas. Nada sai antes de você clicar em Enviar.</div></div><div class="reat-bts"><button class="em2-sel-btn reat-enviar" data-n="${esc(n)}" onclick="em2AbrirPronto(this.dataset.n)">Abrir e conferir</button><button class="em2-sel-btn" data-n="${esc(n)}" onclick="em2TirarPronto(this.dataset.n)">Tirar este aviso</button></div></div>`).join('');
+}
+export async function em2AbrirPronto(n) {
+  if (!listas[n]) return; if (em2Enviando) { showToast('Já estou enviando. Aguarde terminar.', 'error'); return; }
+  const modelo = listas[n].assunto, ids = new Set(idsDe(n)); if (!PRONTOS[modelo] && !modelosMassa[modelo]) { showToast('O modelo deste envio não existe mais.', 'error'); return; }
+  if (!await lerMarcas()) { showToast('Não consegui ler quem pediu para não receber. Tente de novo.', 'error', 5000); return; }
+  if (em2Enviando) { showToast('Já estou enviando. Aguarde terminar.', 'error'); return; }   // clicou em Enviar durante a leitura
+  if (carregado?.nome === modelo && mudou()) { if (!confirm('Você mudou este texto e não guardou como modelo. Abrir o original mesmo assim?')) return; voltar(); }
+  await em2UsarModelo(modelo); if (carregado?.nome !== modelo || em2Enviando) return;   // ele preferiu ficar com o texto que estava na tela, ou a foto nao abriu
+  em2SyncCRM(); em2SelAll(false); const sai = quemSaiu(); let k = 0;
+  for (const c of S.em2Contacts.crm) if (ids.has(String(c.leadId)) && !saiu(sai, c)) { c.checked = true; k++; }
+  em2RenderAll(); campo('em2-conferir').scrollIntoView({ block: 'start' });
+  showToast(k === ids.size ? `${k} pessoas marcadas. Confira e clique em Enviar.` : `${k} de ${ids.size} pessoas marcadas: as outras saíram da lista ou estão escondidas pela chave de mercado do topo.`, k ? 'success' : 'error', 5000);
+}
+export async function em2TirarPronto(n) {
+  if (!listas[n] || !confirm(`Tirar o aviso "${nomeDe(n)}"? Nenhum lead é apagado.`)) return;
+  try { await apagarModelo(n); } catch (e) { showToast('Não consegui tirar.', 'error'); return; }
+  delete listas[n]; desenharProntos();
 }
 export async function em2UsarModelo(nome) {
   const vez = ++pedidoModelo; abrindoModelo = false;
   if (mudou() && !confirm('Você mudou este texto e não guardou como modelo. Trocar mesmo assim?')) nome = campo('em2-modelo').value = carregado.nome;
   campo('em2-apagar').hidden = !modelosMassa[nome]; if (carregado?.nome === nome) return;
   if (!nome) { voltar(); return; }                                     // "Texto da tela" traz de volta o que ele tinha escrito
-  const p = PRONTOS[nome]; if (p) { abrir(nome, p); return; }
-  const m = modelosMassa[nome]; if (!m) return; abrindoModelo = true;
-  let f; try { f = await lerFoto(nome); if (f && !FOTO_OK.test(f)) throw new Error('foto'); } catch (e) { if (vez !== pedidoModelo) return; abrindoModelo = false; voltar(); showToast('Não consegui abrir este modelo.', 'error'); campo('em2-modelo').value = ''; campo('em2-apagar').hidden = true; return; }
+  const p = PRONTOS[nome]; if (p && !p.foto) { abrir(nome, p); return; }
+  const m = p || modelosMassa[nome]; if (!m) return; abrindoModelo = true;
+  let f; try { f = await (p ? fotoDoSite(p.foto) : lerFoto(nome)); if (f && !FOTO_OK.test(f)) throw new Error('foto'); } catch (e) { if (vez !== pedidoModelo) return; abrindoModelo = false; voltar(); showToast('Não consegui abrir este modelo.', 'error'); campo('em2-modelo').value = ''; campo('em2-apagar').hidden = true; return; }
   if (vez !== pedidoModelo) return;                                    // escolheu outro no meio
   abrindoModelo = false;
   abrir(nome, { ...m, foto: f });
@@ -354,27 +396,26 @@ export function em2InsertVar(v) {
   ta.value = ta.value.slice(0,s) + v + ta.value.slice(e);
   ta.selectionStart = ta.selectionEnd = s + v.length;
   ta.focus();
-  // Salvar template editado
-  localStorage.setItem(EM2_TEMPLATE_KEY, ta.value);
-  em2UpdatePreview();
+  em2UpdatePreview();                                                  // tambem guarda o texto
 }
 
 export function em2UpdatePreview() {
   // Salvar template ao editar
   const corpo = document.getElementById('em2-corpo');
-  if(corpo?.dataset.pronto) localStorage.setItem(EM2_TEMPLATE_KEY, corpo.value);   // antes de abrir a aba o campo esta vazio: gravar aqui apagava o texto dele
+  if(corpo?.dataset.pronto) localStorage.setItem(EM2_TEMPLATE_KEY, rascunho && (!carregado || corpo.value === carregado.corpo) ? rascunho.corpo : corpo.value);   // modelo aberto e nao mexido: guarda o texto dele, nao o do modelo
+     // antes de abrir a aba o campo esta vazio: gravar aqui apagava o texto dele
 
   const id = campo('em2-prev-sel').value, all = [...S.em2Contacts.crm, ...S.em2Contacts.csv, ...S.em2Contacts.manual];
   const c = all.find(x => x.id === id) || { nome: 'Maria Silva', email: 'exemplo' };     // ninguem escolhido: mostra um exemplo
   campo('em2-prev-to').textContent = c.email === 'exemplo' ? 'Exemplo (ninguém escolhido ainda)' : `Para: ${c.nome || '—'} <${c.email}>`;
-  campo('em2-prev-subj').textContent = em2ApplyVars(campo('em2-assunto').value, c) || '(sem assunto)';
+  campo('em2-prev-subj').textContent = assuntoDe(campo('em2-assunto').value, c) || '(sem assunto)';
   campo('em2-prev-body').innerHTML = em2Html(em2ApplyVars(corpo ? corpo.value : '', c) + '\n\n' + EM2_SAIDA, foto).replace('src="cid:foto@crm"', () => `src="${esc(foto)}"`);
 }
 
 export async function em2EnviarEmails() {
   if(abrindoModelo) { showToast('O modelo ainda está abrindo. Tente de novo em um instante.', 'error'); return; }
   if(em2Enviando) { showToast('Já estou enviando. Aguarde terminar.', 'error'); return; }
-  const falta = () => !document.getElementById('em2-assunto').value.trim() ? 'Preencha o assunto' : !document.getElementById('em2-corpo').value.trim() ? 'Preencha a mensagem' : '';
+  const falta = () => !document.getElementById('em2-assunto').value.replaceAll('{foto}', '').trim() ? 'Preencha o assunto' : !document.getElementById('em2-corpo').value.trim() ? 'Preencha a mensagem' : '';
   if(falta()) { showToast(falta(), 'error'); return; }
   em2Enviando = { parar: false, tirados: new Set() }; document.getElementById('em2-andamento').textContent = 'Conferindo quem pode receber...';
   const leu = await lerMarcas(); document.getElementById('em2-andamento').textContent = '';
@@ -387,7 +428,7 @@ export async function em2EnviarEmails() {
   const de = s => selecionados.filter(c => c.src === s).length, partes = [[de('crm'), 'do CRM'], [de('csv'), 'do arquivo'], [de('manual'), 'digitados']].filter(([n]) => n).map(([n, x]) => `${n} ${x}`).join(', ');
   if(!confirm(`Enviar agora ${selecionados.length} e-mail(s) (${partes}) pelo seu Gmail, um por um? Cada pessoa recebe só o dela.${selecionados.length > 100 ? ' Saem até 100 por dia. Amanhã, envie o mesmo e-mail de novo: quem já recebeu não recebe outra vez.' : ''}`)) { em2Enviando = null; return; }
   const bt = document.getElementById('em2-enviar'), st = document.getElementById('em2-andamento'), rotulo = bt.textContent;
-  const segurar = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', segurar);
+  const segurar = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', segurar); const apagarTela = telaAcesa();
   bt.disabled = true; let ok = 0, repetidos = 0, tirados = 0, fim = ''; const naoFoi = [], duvidas = [];
   try {
     const conteudo = await resumoDe(assunto + '\n' + corpo + (fotoAgora || ''));           // mesmo assunto e texto para a mesma pessoa nao sai duas vezes
@@ -396,14 +437,14 @@ export async function em2EnviarEmails() {
       if(em2Enviando.tirados.has(mail(selecionados[i]))) { tirados++; continue; }   // tirou no meio do envio
       const c = selecionados[i], para = c.email.trim(), texto = em2ApplyVars(corpo, c) + '\n\n' + EM2_SAIDA;
       st.innerHTML = `Enviando ${i + 1} de ${selecionados.length}. Deixe esta página aberta. <button class="em2-sel-btn" onclick="em2Parar()">Parar</button>`;
-      const r = await enviarEmail({ para, assunto: em2ApplyVars(assunto, c).replace(/\s+/g, ' ').trim(), texto, html: em2Html(texto, fotoAgora), foto: fotoAgora, cliente: c.leadId, chave: `massa|${conteudo}|${para.toLowerCase()}` });
+      const r = await enviarEmail({ para, assunto: assuntoDe(assunto, c), texto: semMarca(texto), html: em2Html(texto, fotoAgora), foto: fotoAgora, cliente: c.leadId, chave: `massa|${conteudo}|${para.toLowerCase()}` });
       if(r.ok) ok++; else if(r.feito) repetidos++; else (r.duvida ? duvidas : naoFoi).push(`${c.nome || para}: ${r.mensagem}`);
       if(r.feito) desmarcar(para);
       if(r.parar) { fim = 'Parei aqui: ' + r.mensagem; break; }
       if(r.ok && i < selecionados.length - 1) await pausa();
     }
   } finally {
-    window.removeEventListener('beforeunload', segurar); em2Enviando = null; bt.disabled = false; bt.textContent = rotulo; em2RenderAll();
+    window.removeEventListener('beforeunload', segurar); apagarTela(); em2Enviando = null; bt.disabled = false; bt.textContent = rotulo; em2RenderAll();
   }
   st.textContent = resumoLote(ok, naoFoi, duvidas) + (repetidos ? ` ${repetidos} já tinham recebido este mesmo e-mail.` : '') + (tirados ? ` ${tirados} você tirou no meio.` : '') + (fim ? ' ' + fim : '');
   showToast(`${ok} e-mail(s) enviado(s).`, naoFoi.length || duvidas.length ? 'error' : 'success', 5000);
@@ -412,11 +453,20 @@ let em2Enviando = null;
 const desmarcar = para => ['crm', 'csv', 'manual'].forEach(s => S.em2Contacts[s].forEach(c => { if((c.email || '').trim().toLowerCase() === para.toLowerCase()) c.checked = false; }));
 const EM2_SAIDA = 'Se preferir não receber mais meus e-mails, é só responder SAIR.';
 export function em2Parar() { if(em2Enviando) em2Enviando.parar = true; }
-export const em2Html = (texto, comFoto) => '<div style="font:16px/1.6 Arial,sans-serif;color:#2b2b2b;background:#ffffff;max-width:600px">' + (comFoto ? '<img src="cid:foto@crm" alt="Foto do imóvel" width="600" style="display:block;width:100%;max-width:600px;height:auto;margin:0 0 20px">' : '') + esc(texto).replace(/\bhttps?:\/\/[^\s<]+|\bwww\.[^\s<]+/g, u => `<a href="${u.startsWith('www.') ? 'https://' + u : u}">${u}</a>`).replace(/\r?\n/g, '<br>') + '</div>';
+const IMG = '<img src="cid:foto@crm" alt="Foto" width="600" style="display:block;width:100%;max-width:600px;height:auto;margin:0 0 20px">';
+// {foto} no texto diz onde a foto entra (so a primeira vale); sem a marca, a foto abre o e-mail. A marca nunca sai escrita
+const MARCA = /\s*\{foto\}\s*/;
+const assuntoDe = (t, c) => em2ApplyVars(t.replaceAll('{foto}', ' '), c).replace(/\s+/g, ' ').trim();   // foto nao cabe no assunto
+export const semMarca = t => t.split(MARCA).filter(Boolean).join('\n\n');
+const emHtml = t => esc(t).replace(/\bhttps?:\/\/[^\s<]+|\bwww\.[^\s<]+/g, u => `<a href="${u.startsWith('www.') ? 'https://' + u : u}">${u}</a>`).replace(/\r?\n/g, '<br>');
+export const em2Html = (texto, comFoto) => {
+  const m = comFoto && MARCA.exec(texto), antes = m ? texto.slice(0, m.index) : '', depois = m ? texto.slice(m.index + m[0].length) : texto;
+  return '<div style="font:16px/1.6 Arial,sans-serif;color:#2b2b2b;background:#ffffff;max-width:600px">' + (antes ? emHtml(semMarca(antes)) + '<br><br>' : '') + (comFoto ? IMG : '') + emHtml(semMarca(depois)) + '</div>';
+};
 
 // Compatibilidade com código antigo
 export function renderDests() { em2SyncCRM(); em2RenderList('crm'); }
 export function selAll(v) { em2SelAll(v); }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { em2Parar, em2Tirar, em2AbrirLeads, em2FecharLeads, em2FiltrarLeads, em2Marcar, em2MarcarTodos, em2Para, em2UsarModelo, em2GuardarModelo, em2ApagarModelo, em2TirarFoto, em2EscolherFoto, EM2_TEMPLATE_KEY, EM2_DEFAULT_TEMPLATE, em2GetTemplate, em2ResetTemplate, em2Saudacao, em2Tratamento, em2ApplyVars, initEmail, em2SyncCRM, em2RenderList, em2RenderAll, em2Toggle, em2UpdateCount, em2GetSelected, em2SelAll, em2SelComEmail, em2Tab, em2LoadFile, em2AddManual, em2UpdatePrevSel, em2InsertVar, em2UpdatePreview, em2EnviarEmails, renderDests, selAll });
+Object.assign(window, { em2AbrirPronto, em2TirarPronto, em2Parar, em2Tirar, em2AbrirLeads, em2FecharLeads, em2FiltrarLeads, em2Marcar, em2MarcarTodos, em2Para, em2UsarModelo, em2GuardarModelo, em2ApagarModelo, em2TirarFoto, em2EscolherFoto, EM2_TEMPLATE_KEY, EM2_DEFAULT_TEMPLATE, em2GetTemplate, em2ResetTemplate, em2Saudacao, em2Tratamento, em2ApplyVars, initEmail, em2SyncCRM, em2RenderList, em2RenderAll, em2Toggle, em2UpdateCount, em2GetSelected, em2SelAll, em2SelComEmail, em2Tab, em2LoadFile, em2AddManual, em2UpdatePrevSel, em2InsertVar, em2UpdatePreview, em2EnviarEmails, renderDests, selAll });

@@ -17,6 +17,15 @@ export async function enviarEmail({ para, assunto, texto, html, chave, foto = nu
   return { ok: r.ok === true, feito: r.ok === true || r.motivo === 'ja_enviado', motivo: r.motivo, duvida: ['duvida', 'em_duvida', 'incerto'].includes(r.motivo), mensagem: r.mensagem || '', parar: PARA_TUDO.includes(r.motivo) || r.motivo === 'incerto' };
 }
 
+// no telefone a tela apaga sozinha e o envio para no meio: enquanto envia, ela fica acesa. -> funcao que devolve o normal
+export function telaAcesa() {
+  const travas = []; let fim = false;
+  const pedir = async () => { try { const t = await navigator.wakeLock?.request('screen'); if (fim) await t?.release(); else if (t) travas.push(t); } catch (e) { /* aparelho sem isso ou com pouca bateria: segue igual */ } };
+  const voltou = () => { if (document.visibilityState === 'visible') pedir(); };   // o aparelho solta a trava quando a pessoa sai da pagina
+  document.addEventListener('visibilitychange', voltou); pedir();
+  return () => { fim = true; document.removeEventListener('visibilitychange', voltou); travas.forEach(t => t.release().catch(() => {})); };
+}
+
 export async function resumoDe(texto) {                                // identifica o conteudo de um envio em massa
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
   return [...new Uint8Array(b)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
