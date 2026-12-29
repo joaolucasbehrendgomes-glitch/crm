@@ -18,6 +18,7 @@ import { closeConfirm, isIOS, isStandalone, showPWABanner } from './utilidades.j
 import { addNote } from './atendimento.js';
 import { closeImovelModal, openImovelModal } from './imoveis.js';
 import { abrirApp, closeUserMenu } from './login.js';
+import { ficarNaFicha, perguntandoSaida, sairDaFicha } from './ficha.js';
 import { abrirLinkDaSenha, retomarSenhaNova } from './senha.js';
 
 // Efeitos de inicializacao, na mesma ordem do script original.
@@ -34,7 +35,7 @@ _sb.auth.onAuthStateChange((event, session) => {
 document.addEventListener('click',e=>{if(!e.target.closest('.btn-theme')&&!e.target.closest('.theme-dropdown'))document.getElementById('theme-dropdown').classList.add('hidden');});
 
 // ======= MODAL OUTSIDE CLICK =======
-document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))sairDaFicha('modal-overlay',closeModal);});
 
 // Android/Chrome — captura evento de instalação nativo
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -72,8 +73,9 @@ document.addEventListener('keydown', e => {
   // ESC — fechar modais
   if(e.key === 'Escape') {
     if(document.getElementById('confirm-overlay').classList.contains('open')) { closeConfirm(); return; }
-    if(document.getElementById('imovel-modal-overlay').classList.contains('open')) { closeImovelModal(); return; }
-    if(document.getElementById('modal-overlay').classList.contains('open')) { closeModal(); return; }
+    if(perguntandoSaida()) { ficarNaFicha(); return; }
+    if(document.getElementById('imovel-modal-overlay').classList.contains('open')) { sairDaFicha('imovel-modal-overlay', closeImovelModal); return; }
+    if(document.getElementById('modal-overlay').classList.contains('open')) { sairDaFicha('modal-overlay', closeModal); return; }
     if(window.innerWidth <= 700) closeDetail();
     document.getElementById('kbd-hint').classList.remove('show');
     return;
@@ -96,7 +98,10 @@ document.addEventListener('keydown', e => {
 });
 
 document.getElementById('imovel-modal-overlay').addEventListener('click', e => {
-  if(e.target === document.getElementById('imovel-modal-overlay')) closeImovelModal();
+  if(e.target === document.getElementById('imovel-modal-overlay')) sairDaFicha('imovel-modal-overlay', closeImovelModal);
+});
+document.getElementById('sair-overlay').addEventListener('click', e => {
+  if(e.target === document.getElementById('sair-overlay')) ficarNaFicha();
 });
 document.addEventListener('click', e => {
   const badge = document.getElementById('user-badge');

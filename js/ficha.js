@@ -1,0 +1,50 @@
+// Sair de uma ficha (cliente ou imovel) sem perder o que foi digitado.
+// Ao abrir, guarda-se como a ficha estava; no Esc ou no clique fora, so fecha direto se nada mudou.
+const abertas = {};
+let aoSair = null, focoAntes = null;
+const el = id => document.getElementById(id);
+
+const lerFicha = id => JSON.stringify([
+  [...el(id).querySelectorAll('input,select,textarea')].map(c => c.type === 'checkbox' ? c.checked : c.value),
+  [...el(id).querySelectorAll('.chip.on,.lchip.on')].map(c => c.dataset.v),
+]);
+
+export function guardarFicha(id) { abertas[id] = lerFicha(id); }
+
+export function sairDaFicha(id, fechar) {
+  if(abertas[id] === undefined || abertas[id] === lerFicha(id)) { fechar(); return; }
+  aoSair = fechar;
+  focoAntes = document.activeElement;
+  el('sair-overlay').classList.add('open');
+  el('sair-ficar').focus();
+}
+
+export const perguntandoSaida = () => el('sair-overlay').classList.contains('open');
+
+export function ficarNaFicha() {
+  el('sair-overlay').classList.remove('open');
+  aoSair = null;
+  if(focoAntes && focoAntes.focus) focoAntes.focus();
+  focoAntes = null;
+}
+
+// a ficha fechou (salvou ou cancelou): a pergunta nao pode ficar sozinha na tela
+export function esquecerPergunta() {
+  el('sair-overlay').classList.remove('open');
+  aoSair = null; focoAntes = null;
+}
+
+export function sairSemSalvar() {
+  const fechar = aoSair;
+  esquecerPergunta();
+  if(fechar) fechar();
+}
+
+// Tab fica entre os dois botoes enquanto a pergunta esta aberta
+el('sair-overlay').addEventListener('keydown', e => {
+  if(e.key !== 'Tab') return;
+  e.preventDefault();
+  el(document.activeElement === el('sair-ficar') ? 'sair-sim' : 'sair-ficar').focus();
+});
+
+Object.assign(window, { ficarNaFicha, sairSemSalvar });

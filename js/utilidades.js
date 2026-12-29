@@ -53,12 +53,22 @@ export const calcPrio=(c,d)=>{
   return'🟡 Acompanhar';
 };
 export const calcGarg=d=>d>=40?'🚨 40+ dias':d>=30?'⚠️ 30+ dias':d>=15?'🟡 15+ dias':'✅ OK';
+const DDD_CELULAR=/^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])9\d{8}$/;   // DDD do Brasil + celular de 9 digitos
 export const buildWA=t=>{
-  if(!t)return null;const c=t.replace(/[^0-9]/g,'');
-  if(/^\s*\+/.test(t)&&!c.startsWith('55'))return null;   // de outro pais: nao inventar 55 na frente
+  if(!t)return null;let c=t.replace(/\(0\)/g,'').replace(/[^0-9]/g,'');
+  const mais=/^\s*\+/.test(t),zeros=!mais&&/^00[1-9]/.test(c);
+  if(zeros)c=c.slice(2);
+  if((mais||zeros)&&!c.startsWith('55')||/^5959\d{8}$/.test(c)){   // de outro pais: o numero ja traz o codigo, nao por 55 na frente
+    c=c.replace(/^5950/,'595');                                   // Paraguai: o 0 de 0981 nao vai no link
+    if(DDD_CELULAR.test(c)||/^4[789]3\d{7}$/.test(c))return null;   // "+47 9xxxx-xxxx" tem cara de DDD sem o 55: melhor sem link do que abrir a pessoa errada
+    return /^[1-9]\d{7,14}$/.test(c)?`https://wa.me/${c}`:null;
+  }
   if((c.length===13||c.length===12)&&c.startsWith('55'))return`https://wa.me/${c}`;
   return (c.length===11||c.length===10)&&!c.startsWith('0')?`https://wa.me/55${c}`:null;
 };
+// "2027-02-01T13:00:00+00:00" (banco) e "2027-02-01T10:00" (tela) saem iguais: 01/02/2027 10:00, na hora do aparelho
+export const dataHoraBR=d=>{const t=new Date(d||''),z=n=>String(n).padStart(2,'0');return isNaN(t)?'':`${z(t.getDate())}/${z(t.getMonth()+1)}/${t.getFullYear()} ${z(t.getHours())}:${z(t.getMinutes())}`;};
+export const valorBR=v=>typeof v==='number'?v.toLocaleString('pt-BR',{maximumFractionDigits:2}):(v||'');
 export const sc2c=s=>s>=80?'#34d399':s>=60?'#fb923c':s>=35?'#fbbf24':'#60a5fa';
 export const initials=n=>(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
 export const avClr=n=>['#7c3aed','#0891b2','#059669','#d97706','#dc2626','#0284c7','#be185d'][(n||'').charCodeAt(0)%7];
@@ -229,7 +239,7 @@ export function exportExcel(tipo) {
     filename = 'visitas_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
     rows.push(['Cliente','Imóvel','Data','Endereço','Observação']);
     S.VIS.filter(v => noMercado(S.DB.find(c => c.id === v.clienteId))).forEach(v => {
-      rows.push([v.clienteNome||'', v.imovel||'', v.data||'', v.endereco||'', v.obs||'']);
+      rows.push([v.clienteNome||'', v.imovel||'', dataHoraBR(v.data), v.endereco||'', v.obs||'']);
     });
   }
 
@@ -291,7 +301,7 @@ export function exportPDF(tipo) {
       <td>${im.tipo||'—'}</td>
       <td>${im.unidade||'—'}</td>
       <td>${im.bairro||'—'}</td>
-      <td><strong>${mercadoDe(im)==='Paraguai'?'':'R$ '}${im.valor||'—'}</strong></td>
+      <td><strong>${mercadoDe(im)==='Paraguai'?'':'R$ '}${valorBR(im.valor)||'—'}</strong></td>
       <td>${im.dorms||'—'}</td>
       <td>${im.suites||'—'}</td>
       <td>${im.vagas||'—'}</td>

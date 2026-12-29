@@ -471,6 +471,8 @@ tbody tr:last-child td{border-bottom:none}
 .confirm-cancel{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);padding:9px 20px;border-radius:8px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif}
 .confirm-ok{background:#dc2626;border:none;color:#fff;padding:9px 20px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;opacity:.4;transition:opacity .2s}
 .confirm-ok.active{opacity:1}
+#sair-overlay button{min-height:44px;padding:9px 12px}
+#sair-ficar{color:var(--text)}
 /* ===== KEYBOARD SHORTCUTS HINT ===== */
 .kbd-hint{position:fixed;bottom:calc(70px + env(safe-area-inset-bottom));right:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:10px 14px;font-size:11px;color:var(--text3);z-index:100;display:none;line-height:1.8}
 .kbd-hint.show{display:block}
@@ -1276,6 +1278,18 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
     <div class="confirm-btns">
       <button class="confirm-cancel" onclick="closeConfirm()">Cancelar</button>
       <button class="confirm-ok" id="confirm-ok-btn" onclick="executeConfirm()" disabled>Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- SAIR DA FICHA SEM SALVAR -->
+<div class="confirm-overlay" id="sair-overlay" role="alertdialog" aria-modal="true" aria-labelledby="sair-title" aria-describedby="sair-msg">
+  <div class="confirm-box">
+    <div class="confirm-title" id="sair-title">Sair sem salvar?</div>
+    <div class="confirm-msg" id="sair-msg">O que você mudou nesta ficha ainda não foi salvo.</div>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" id="sair-ficar" onclick="ficarNaFicha()">Continuar editando</button>
+      <button class="confirm-ok active" id="sair-sim" onclick="sairSemSalvar()">Sair sem salvar</button>
     </div>
   </div>
 </div>

@@ -2,7 +2,8 @@
 import { doMercado, mercadoDe, mercadoPadrao } from './mercado.js';
 import { S } from './estado.js';
 
-import { avClr, escObj, showConfirm, showToast } from './utilidades.js';
+import { avClr, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
+import { esquecerPergunta, guardarFicha } from './ficha.js';
 import { tabelaImoveis } from './tabelas.js';
 
 
@@ -34,6 +35,32 @@ export function parseVal(s) {
   const marcados = nums.filter(n => n.marcado);
   const uso = (marcados.length ? marcados : nums).map(n => n.v);
   return uso.length ? Math.max(...uso) : null;
+}
+
+// Valor que vai para o banco (coluna de numero). Mais rigoroso que parseVal: na duvida devolve undefined e a tela pede para reescrever.
+// Aceita "850.000", "R$ 1.400.000,00", "US$ 250,000", "850 mil", "1,5 milhão", "1 milhão e 200 mil". Vazio = null.
+// Menos de 100 e engano ("1,5" querendo dizer milhao); "500 m" tambem.
+export function valorDigitado(s) {
+  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  if(!t) return null;
+  if(t.length > 60) return undefined;
+  const m = t.match(/^(?:r\$|us\$|u\$s|usd|g\$|gs\.?|₲|\$)? ?(\d[\d., ]*?) ?(mil|k|milh(?:ão|ao|ões|oes)|mi|mm|m)?(?: (?:e )?(?:(meio)|(\d{1,3}) ?mil))? ?(?:(?:de )?(?:reais|d[óo]lares|guaran[ií]es)|usd|us\$|r\$)?$/i);
+  if(!m) return undefined;
+  const [, n, sufixo, meio, milhares] = m;
+  let v;
+  if(sufixo) {
+    const mil = /^(mil|k)$/i.test(sufixo), vezes = mil ? 1e3 : 1e6;
+    if(!/^\d{1,4}([.,]\d{1,2})?$/.test(n) || (mil && (meio || milhares))) return undefined;
+    const base = parseFloat(n.replace(',', '.'));
+    if(/^m$/i.test(sufixo) && base >= 100) return undefined;
+    v = Math.round((base * vezes + (meio ? vezes / 2 : 0) + (milhares ? milhares * 1e3 : 0)) * 100) / 100;
+  } else {
+    if(meio || milhares) return undefined;
+    if(/^\d+([.,]\d{1,2})?$/.test(n)) v = parseFloat(n.replace(',', '.'));
+    else if(/^\d{1,3}([. ]\d{3})+(,\d{1,2})?$/.test(n)) v = parseFloat(n.replace(/[. ]/g, '').replace(',', '.'));
+    else if(/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(n)) v = parseFloat(n.replace(/,/g, ''));
+  }
+  return v >= 100 ? v : undefined;
 }
 
 export function calcMatch(lead, imovel) {
@@ -119,7 +146,7 @@ export function renderMatches(clientId) {
         <div class="match-card-name">${im.nome || '—'}</div>
         <div class="match-card-info">
           ${im.bairro ? `<span class="match-tag">${im.bairro}</span>` : ''}
-          ${im.valor  ? `<span class="match-tag">R$ ${im.valor}</span>` : ''}
+          ${im.valor  ? `<span class="match-tag">R$ ${esc(valorBR(bruto.valor))}</span>` : ''}
           ${im.dorms  ? `<span class="match-tag">🛏 ${im.dorms}</span>` : ''}
           ${im.suites ? `<span class="match-tag">🛁 ${im.suites}</span>` : ''}
           ${reasons.map(r => `<span class="match-tag hit">${r}</span>`).join('')}
@@ -217,7 +244,7 @@ export function renderImoveis() {
           ${im.codigo?`<span style="color:var(--gold)">Cód. ${im.codigo}</span>`:''}
         </div>
         <div style="font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:10px">
-          ${im.valor?`<span style="color:var(--green);font-weight:600">${mercadoDe(bruto)==='Paraguai'?'Valor:':'R$'} ${im.valor}</span>`:''}
+          ${im.valor?`<span style="color:var(--green);font-weight:600">${mercadoDe(bruto)==='Paraguai'?'Valor:':'R$'} ${esc(valorBR(bruto.valor))}</span>`:''}
           ${im.dorms?`<span>🛏 ${im.dorms} dorms</span>`:''}
           ${im.suites?`<span>🛁 ${im.suites} suítes</span>`:''}
           ${im.banheiros?`<span>🚿 ${im.banheiros} banh</span>`:''}
@@ -253,7 +280,7 @@ export function openImovelModal(id) {
       document.getElementById('im-torre').value = im.torre||'';
       document.getElementById('im-codigo').value = im.codigo||'';
       document.getElementById('im-bairro').value = im.bairro||'';
-      document.getElementById('im-valor').value = im.valor||'';
+      document.getElementById('im-valor').value = valorBR(im.valor);
       document.getElementById('im-dorms').value = im.dorms||'';
       document.getElementById('im-banheiros').value = im.banheiros||'';
       document.getElementById('im-suites').value = im.suites||'';
@@ -267,9 +294,11 @@ export function openImovelModal(id) {
     }
   }
   document.getElementById('imovel-modal-overlay').classList.add('open');
+  guardarFicha('imovel-modal-overlay');
 }
 
 export function closeImovelModal() {
+  esquecerPergunta();
   document.getElementById('imovel-modal-overlay').classList.remove('open');
   S.editImovelId = null;
 }
@@ -277,6 +306,8 @@ export function closeImovelModal() {
 export async function saveImovel() {
   let nome = document.getElementById('im-nome').value.trim();
   if(!nome) nome = 'Imóvel sem nome';
+  const valor = valorDigitado(document.getElementById('im-valor').value);
+  if(valor === undefined) { showToast('Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão','error',5000); document.getElementById('im-valor').focus(); return; }
   const now = new Date().toISOString();
   const imOriginal = S.editImovelId ? S.IMOVEIS.find(x=>x.id===S.editImovelId) : null;
   if(S.editImovelId && !podeEditarImovel(imOriginal)) { showToast('❌ Só quem cadastrou este imóvel pode alterá-lo','error'); return; }
@@ -288,7 +319,7 @@ export async function saveImovel() {
     torre: document.getElementById('im-torre').value.trim(),
     codigo: document.getElementById('im-codigo').value.trim(),
     bairro: document.getElementById('im-bairro').value.trim(),
-    valor: document.getElementById('im-valor').value.trim(),
+    valor,
     dorms: document.getElementById('im-dorms').value.trim(),
     banheiros: document.getElementById('im-banheiros').value.trim(),
     suites: document.getElementById('im-suites').value.trim(),
@@ -329,4 +360,4 @@ export async function deleteImovel(id) {
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { parseVal, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel });
+Object.assign(window, { parseVal, valorDigitado, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel });

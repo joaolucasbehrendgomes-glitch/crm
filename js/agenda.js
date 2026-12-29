@@ -6,6 +6,10 @@ import { tabelaVisitas } from './tabelas.js';
 
 
 
+// O campo de data da tela nao diz o fuso, e o banco leria "10:00" como hora de Londres (7h aqui).
+// Vai para o banco o instante certo, no fuso do aparelho; a leitura ja volta para a hora local.
+const emUTC = d => { const t = new Date(d||''); return isNaN(t) ? '' : t.toISOString(); };
+
 // Converte visita para Supabase
 export const visToSB = v => ({
   id: v.id,
@@ -13,7 +17,7 @@ export const visToSB = v => ({
   cliente_id: v.clienteId||null,
   cliente_nome: v.clienteNome||'',
   imovel: v.imovel||null,
-  data: v.data||'',
+  data: emUTC(v.data),
   endereco: v.endereco||null,
   obs: v.obs||null
 });
@@ -36,8 +40,10 @@ export const sbSaveVis = async (v) => {
 };
 
 export const sbDeleteVis = async (id) => {
-  const { error } = await tabelaVisitas().delete().eq('id', id);
-  if(error) console.error('sbDeleteVis:', error.message);
+  const { data, error } = await tabelaVisitas().delete().eq('id', id).select('id');
+  if(error) { console.error('sbDeleteVis:', error.message); return error; }
+  if(!data || data.length === 0) return { message: 'sem permissão para excluir esta visita, ou ela já não existe' };
+  return null;
 };
 
 // ======= VISITAS =======
@@ -108,7 +114,9 @@ export function renderVisitas(){
 
 export async function deleteVis(id){
   showConfirm('Excluir visita?','Tem certeza? Esta ação não pode ser desfeita.','📅', async ()=>{
-    S.VIS=S.VIS.filter(v=>v.id!==id);await sbDeleteVis(id);renderVisitas();
+    const delErr=await sbDeleteVis(id);
+    if(delErr){showToast('❌ Não foi excluída: '+delErr.message,'error',5000);return;}
+    S.VIS=S.VIS.filter(v=>v.id!==id);renderVisitas();
     showToast('Visita removida','success');
   });
 }

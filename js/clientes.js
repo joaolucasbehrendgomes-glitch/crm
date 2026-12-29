@@ -7,6 +7,7 @@ import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
 import { renderDests } from './email.js';
 import { loadImoveis, renderMatches } from './imoveis.js';
 import { HIST_TYPES, renderInteractions, renderNotes } from './atendimento.js';
+import { esquecerPergunta, guardarFicha } from './ficha.js';
 import { tabelaClientes, tabelaVisitas } from './tabelas.js';
 import { renderImoveis } from './imoveis.js';
 import { renderReativacao } from './reativacao.js';
@@ -76,8 +77,10 @@ export const sbSaveClient = async (c) => {
 };
 
 export const sbDeleteClient = async (id) => {
-  const { error } = await tabelaClientes().delete().eq('id', id);
-  if(error) console.error('sbDeleteClient:', error.message);
+  const { data, error } = await tabelaClientes().delete().eq('id', id).select('id');
+  if(error) { console.error('sbDeleteClient:', error.message); return error; }
+  if(!data || data.length === 0) return { message: 'sem permissão para excluir este cliente, ou ele já não existe' };
+  return null;
 };
 
 // ======= INIT: Load from Supabase =======
@@ -458,7 +461,9 @@ export async function deleteClient(id){
     `Tem certeza que deseja excluir "${c?c.nome:'este cliente'}"? Esta ação não pode ser desfeita.`,
     '👤',
     async () => {
-      S.DB=S.DB.filter(c=>c.id!==id); await sbDeleteClient(id); S.activeClient=null;
+      const delErr = await sbDeleteClient(id);
+      if(delErr) { showToast('❌ Não foi excluído: '+delErr.message,'error',5000); return; }
+      S.DB=S.DB.filter(c=>c.id!==id); S.activeClient=null;
       document.getElementById('detail-content').innerHTML='<div class="empty-detail"><div style="font-size:36px">🗑</div><div>Removido</div></div>';
       if(window.innerWidth<=700) closeDetail();
       renderAll(); renderDash(); renderDests(); renderCliSel();
@@ -506,9 +511,10 @@ export function openModal(id){
     }
   }
   document.getElementById('modal-overlay').classList.add('open');
+  guardarFicha('modal-overlay');
 }
 
-export function closeModal(){document.getElementById('modal-overlay').classList.remove('open');S.editId=null;}
+export function closeModal(){esquecerPergunta();document.getElementById('modal-overlay').classList.remove('open');S.editId=null;}
 export function togChip(el){el.classList.toggle('on');el.classList.toggle('off');computeAll();}
 export function togLocal(el){document.querySelectorAll('.lchip').forEach(c=>c.classList.remove('on'));el.classList.add('on');el.dataset.v==='__outro__'?document.getElementById('local-outro').classList.add('show'):document.getElementById('local-outro').classList.remove('show');computeAll();}
 export function getChips(gid){return Array.from(document.querySelectorAll(`#${gid} .chip.on`)).map(c=>c.dataset.v);}
