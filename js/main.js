@@ -2,6 +2,7 @@ import './estado.js';
 import './config.js';
 import './mercado.js';
 import './login.js';
+import './senha.js';
 import './clientes.js';
 import './painel.js';
 import './agenda.js';
@@ -11,12 +12,13 @@ import './atendimento.js';
 import './admin.js';
 import './utilidades.js';
 import { S } from './estado.js';
-import { _sb } from './config.js';
-import { atualizarIndicador, closeDetail, closeModal, initData, openModal } from './clientes.js';
+import { _sb, chegada } from './config.js';
+import { closeDetail, closeModal, openModal } from './clientes.js';
 import { closeConfirm, isIOS, isStandalone, showPWABanner } from './utilidades.js';
 import { addNote } from './atendimento.js';
 import { closeImovelModal, openImovelModal } from './imoveis.js';
-import { aplicarPermissoes, atualizarUserBadge, buildSessFromProfile, closeUserMenu, loadProfile } from './login.js';
+import { abrirApp, closeUserMenu } from './login.js';
+import { abrirLinkDaSenha, retomarSenhaNova } from './senha.js';
 
 // Efeitos de inicializacao, na mesma ordem do script original.
 
@@ -117,23 +119,15 @@ document.getElementById('logo-area').innerHTML=logos[S.curLayout];
 
 // ======= CHECK DE SESSÃO =======
 (async function checkSession() {
+  if(chegada) { await abrirLinkDaSenha(); return; }   // veio do e-mail de senha
   const { data: { session } } = await _sb.auth.getSession();
+  if(retomarSenhaNova(session)) return;   // falta criar a senha nova antes de abrir o CRM
   if(session) {
-    S._sbSession  = session;
-    S.currentUser = session.user;
-    const profile = await loadProfile(session.user.id);
-    S.currentProfile = profile;
-    const sess = buildSessFromProfile(session.user, profile);
     // Já logado — esconder tela de login e entrar
-    document.getElementById('login-screen').classList.add('hidden');
-    aplicarPermissoes(sess);
-    atualizarUserBadge(sess);
-    await initData();
-    // Garantir que indicador atualiza
-    if(typeof atualizarIndicador==='function') atualizarIndicador();
+    await abrirApp(session);
   } else {
     // Não logado — mostrar tela de login, focar campo
-    setTimeout(()=>{ const el=document.getElementById('login-user'); if(el) el.focus(); }, 100);
+    setTimeout(()=>{ const el=document.getElementById('login-user'); if(el && document.activeElement === document.body) el.focus(); }, 100);   // sem roubar o cursor de quem ja comecou a digitar
   }
 })();
 

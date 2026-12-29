@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Realtor Pro CRM</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Playfair+Display:wght@500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -662,6 +662,14 @@ tbody tr:last-child td{border-bottom:none}
 .login-btn:hover{opacity:.9}
 .login-btn:disabled{opacity:.6;cursor:not-allowed}
 .login-err{color:#ff6b6b;font-size:12px;text-align:center;margin-top:10px;min-height:18px;word-break:break-word}
+.login-err.ok{color:var(--text)}
+.login-link{display:block;width:100%;min-height:44px;margin-top:6px;background:none;border:none;color:var(--gold);font-size:14px;font-family:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;touch-action:manipulation}
+body.light .login-link{color:#7a5a00}
+.login-dica{font-size:14px;line-height:1.5;color:var(--text);margin-bottom:16px;overflow-wrap:anywhere}
+#lg-pedir .login-field label,#lg-nova .login-field label{color:var(--text2)}
+#lg-pedir .login-err,#lg-abrindo .login-err,#lg-nova .login-err{font-size:14px;line-height:1.5}
+body.light #login-screen .login-err:not(.ok){color:#b3261e}
+.lg-so-leitor{position:absolute;width:1px !important;height:1px !important;min-height:0 !important;padding:0 !important;border:0 !important;opacity:0;pointer-events:none}
 .login-footer{text-align:center;margin-top:20px;font-size:11px;color:var(--text3)}
 
 /* Topbar user badge */
@@ -756,6 +764,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
       <div class="lg-title">🏠 Realtor Pro CRM</div>
       <div class="lg-sub">Sistema de Gestão Imobiliária</div>
     </div>
+    <div id="lg-entrar">
     <div class="login-field">
       <label>E-mail</label>
       <input type="email" id="login-user" placeholder="Digite seu e-mail" autocomplete="email" autocapitalize="none" spellcheck="false" onkeydown="if(event.key==='Enter')document.getElementById('login-pass').focus()">
@@ -766,6 +775,40 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
     </div>
     <button class="login-btn" onclick="fazerLogin()">Entrar</button>
     <div class="login-err" id="login-err"></div>
+    <button type="button" class="login-link" id="lg-esqueci" onclick="abrirEsqueci()">Esqueci minha senha</button>
+    </div>
+    <form id="lg-pedir" hidden novalidate onsubmit="event.preventDefault();pedirLinkSenha()">
+      <p class="login-dica">Digite seu e-mail. Enviaremos um link para criar uma senha nova.</p>
+      <div class="login-field">
+        <label for="es-email">E-mail</label>
+        <input type="email" id="es-email" placeholder="Digite seu e-mail" autocomplete="email" autocapitalize="none" spellcheck="false">
+      </div>
+      <button type="submit" class="login-btn" id="es-btn">Enviar link</button>
+      <div class="login-err" id="es-msg" role="status"></div>
+      <button type="button" class="login-link" id="es-voltar" onclick="voltarAoLogin()">Voltar</button>
+    </form>
+    <div id="lg-abrindo" hidden>
+      <div class="login-err" id="al-msg" role="status"></div>
+      <button type="button" class="login-btn" id="al-btn" onclick="abrirLinkDaSenha()" hidden>Tentar de novo</button>
+      <button type="button" class="login-link" onclick="location.reload()">Voltar</button>
+    </div>
+    <form id="lg-nova" hidden novalidate onsubmit="event.preventDefault();salvarSenhaNova()">
+      <p class="login-dica">Crie a senha nova de <b id="ns-conta"></b></p>
+      <input type="email" id="ns-email" class="lg-so-leitor" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+      <div class="login-field">
+        <label for="ns-senha">Senha nova</label>
+        <input type="password" id="ns-senha" placeholder="Ao menos 6 caracteres" autocomplete="new-password">
+      </div>
+      <div class="login-field">
+        <label for="ns-repete">Repita a senha nova</label>
+        <input type="password" id="ns-repete" placeholder="A mesma senha" autocomplete="new-password">
+      </div>
+      <button type="button" class="login-link" id="ns-ver" onclick="verSenhaNova()">Mostrar senha</button>
+      <button type="submit" class="login-btn" id="ns-btn">Salvar e entrar</button>
+      <div class="login-err" id="ns-msg" role="status"></div>
+      <p class="login-dica">Se você abre o CRM pelo ícone do aparelho, entre nele com a senha nova.</p>
+      <button type="button" class="login-link" id="ns-voltar" onclick="voltarAoLogin(true)">Cancelar</button>
+    </form>
     <div class="login-footer">Realtor Pro CRM · Balneário Camboriú</div>
   </div>
 </div>

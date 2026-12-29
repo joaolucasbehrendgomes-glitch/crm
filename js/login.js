@@ -94,6 +94,21 @@ export async function fazerLogin() {
   }
 }
 
+// Entrar no CRM com uma sessao ja aberta (pagina recarregada ou senha nova criada)
+export async function abrirApp(session) {
+  S._sbSession  = session;
+  S.currentUser = session.user;
+  const profile = await loadProfile(session.user.id);
+  S.currentProfile = profile;
+  const sess = buildSessFromProfile(session.user, profile);
+  document.getElementById('login-screen').classList.add('hidden');
+  aplicarPermissoes(sess);
+  atualizarUserBadge(sess);
+  await initData();
+  // Garantir que indicador atualiza
+  if(typeof atualizarIndicador==='function') atualizarIndicador();
+}
+
 // Logout
 export async function fazerLogout() {
   registrarLog('logout', `${S.currentProfile?.nome||S.currentUser?.email||'usuário'} saiu do sistema`).catch(e=>console.warn('registrarLog:', e));
@@ -151,4 +166,4 @@ export function closeUserMenu() {
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { loadProfile, buildSessFromProfile, fazerLogin, fazerLogout, atualizarUserBadge, aplicarPermissoes, toggleUserMenu, closeUserMenu });
+Object.assign(window, { loadProfile, buildSessFromProfile, fazerLogin, abrirApp, fazerLogout, atualizarUserBadge, aplicarPermissoes, toggleUserMenu, closeUserMenu });
