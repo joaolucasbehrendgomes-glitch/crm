@@ -16,6 +16,7 @@ export function lerCalendario(texto, { antes = 0 } = {}) {
   let j; try { j = JSON.parse(String(texto).replace(/^\uFEFF/, '')); } catch (e) { return { itens: [], erros: ['Este arquivo não é um JSON válido.'] }; }
   const lista = Array.isArray(j) ? j : j && typeof j === 'object' ? ['campanhas', 'calendario', 'itens', 'eventos', 'emails'].map(k => pega(j, k)).find(Array.isArray) : null;
   if (!lista) return { itens: [], erros: ['Não achei a lista de campanhas dentro do arquivo.'] };
+  const topo = Array.isArray(j) ? '' : Object.keys(j).find(k => j[k] !== lista && !['ano', 'versao', 'titulo', 'nome'].includes(simples(k))); if (topo) return { itens: [], erros: [`O arquivo tem um campo que o CRM não conhece ("${topo.slice(0, 40)}"), fora da lista de campanhas.`] };
   const itens = [], erros = [], vistos = new Set();
   lista.forEach((o, i) => {
     if (!o || typeof o !== 'object') { erros.push(`Item ${i + 1}: não é uma campanha.`); return; }
@@ -26,7 +27,8 @@ export function lerCalendario(texto, { antes = 0 } = {}) {
     if (falta) { erros.push(`${quem}: ${falta}.`); return; }
     const p = pega(o, 'publico', 'quem_recebe', 'para'), pub = p && typeof p === 'object' && !Array.isArray(p) ? p : o;
     const campos = Object.keys(o).map(k => simples(k).replace(/[\s-]/g, '_')), estranho = campos.find(k => !CAMPOS.includes(k));
-    if (estranho || (p === '' && campos.some(k => ['publico', 'quem_recebe', 'para'].includes(k)))) { erros.push(`${quem}: ${estranho ? `tem um campo que o CRM não conhece ("${estranho.slice(0, 40)}")` : 'não entendi quem recebe'}.`); return; }
+    const deQuem = campos.filter(k => ['publico', 'quem_recebe', 'para'].includes(k)), filtros = campos.filter(k => ['mercado', 'origem', 'situacao', 'status'].includes(k));
+    if (estranho || deQuem.length > 1 || (deQuem.length && p === '') || (pub === p && filtros.length) || filtros.some(k => pega(o, k) === '')) { erros.push(`${quem}: ${estranho ? `tem um campo que o CRM não conhece ("${estranho.slice(0, 40)}")` : 'não entendi quem recebe'}.`); return; }
     const objeto = pub === p, chaves = objeto ? Object.keys(p).map(simples) : [], valores = ['mercado', 'origem', 'situacao', 'status'].map(k => pega(pub, k));
     if (Array.isArray(p) || (p !== '' && !objeto && (typeof p !== 'string' || !/^todos?$|^todas( as pessoas)?$/.test(simples(p).trim()))) || (objeto && (!chaves.length || chaves.some(k => !['mercado', 'origem', 'situacao', 'status'].includes(k)))) || valores.some(v => typeof v !== 'string') || (objeto && !valores.some(v => v.trim()))) { erros.push(`${quem}: não entendi quem recebe.`); return; }   // mandar a todos por engano seria pior
     const codigo = String(pega(o, 'codigo', 'id') || `${base}-${simples(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`).slice(0, 80);
