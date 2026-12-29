@@ -2,11 +2,12 @@
 import { doMercado } from './mercado.js';
 import { S } from './estado.js';
 import { esc, escObj, showToast } from './utilidades.js';
-import { apagarModelo, enviarEmail, guardarModelo, lerEnviados, lerFoto, lerModelos, pausa, resumoDe, resumoLote, telaAcesa } from './envio.js';
+import { apagarModelo, enviarEmail, guardarModelo, lerEnviados, lerFoto, lerModelos, pausa, reduzirFoto, resumoDe, resumoLote, telaAcesa } from './envio.js';
 import { lerMarcas, quemSaiu } from './reativacao.js';
 import { mercadoDe } from './mercado.js';
 import { goTo } from './utilidades.js';
-import { amigoDe, juntarNomes, nomeCerto } from './nomes.js';
+import { juntarNomes, nomeCerto } from './nomes.js';
+import { porAmigo } from './montar.js';
 import { EM2_SAIDA, em2Html, porNome, semMarca } from './texto.js';
 export { em2Html, semMarca };
 
@@ -76,9 +77,7 @@ export function em2ApplyVars(template, contato) {
     .replace(/{link}/g, () => contato.link || 'www.joaolucasjurere.com.br');
 }
 
-// {Meu amigo} = "Meu amigo" ou "Minha amiga". Sem certeza, a marca sai com a virgula e a frase comeca em maiuscula
 const AMIGO = /\{meu amigo\}/i;
-function porAmigo(t, nome) { const a = amigoDe(nome); return a ? t.replace(/\{meu amigo\}/gi, a) : t.replace(/\{meu amigo\}[ \t]*,?[ \t]*(\p{L}?)/giu, (_, l) => l.toUpperCase()); }
 // texto pessoal, com a marca {Meu amigo}: nome que nao e nome (empresa, codigo) tambem nao entra no "Oi, {nome}" nem no assunto
 const comNome = (c, corpo) => AMIGO.test(corpo) ? { ...c, nome: nomeCerto(c.nome) } : c;
 
@@ -302,15 +301,10 @@ export async function em2ApagarModelo() {
 const FOTO_OK = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 function porFoto(f) { foto = f; campo('em2-foto-img').src = f || ''; campo('em2-foto-img').hidden = !f; campo('em2-foto-tirar').hidden = !f; campo('em2-foto-bt').textContent = f ? '🖼️ Trocar a foto' : '🖼️ Colocar uma foto'; em2UpdatePreview(); }
 export function em2TirarFoto() { porFoto(null); }
-export async function em2EscolherFoto(ev) {                            // reduz no aparelho: 1200 px e no maximo uns 500 KB
+export async function em2EscolherFoto(ev) {
   const arq = ev.target.files[0]; ev.target.value = ''; if (!arq) return;
-  try {
-    const url = URL.createObjectURL(arq), img = new Image(); try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
-    const cv = document.createElement('canvas'), k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)); cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
-    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
-    let f; for (const q of [.85, .7, .55, .4]) { f = cv.toDataURL('image/jpeg', q); if (f.length <= 690000) break; }
-    if (!f.startsWith('data:image/jpeg') || f.length > 690000) throw new Error('foto'); porFoto(f);
-  } catch (e) { showToast('Não consegui abrir esta foto. Tente uma em JPG ou PNG.', 'error', 5000); }
+  try { porFoto(await reduzirFoto(arq)); }
+  catch (e) { showToast('Não consegui abrir esta foto. Tente uma em JPG ou PNG.', 'error', 5000); }
 }
 
 export function em2RenderAll() {

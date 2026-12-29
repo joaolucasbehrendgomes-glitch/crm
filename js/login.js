@@ -152,6 +152,7 @@ export function aplicarPermissoes(sess) {
     const bnavEmail = document.getElementById('bnav-email');
     if(navEmail)  navEmail.style.display  = 'none';
     if(bnavEmail) bnavEmail.style.display = 'none';
+    document.getElementById('nav-campanhas').style.display = 'none';
   }
 }
 

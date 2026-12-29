@@ -7,6 +7,7 @@ import { initEmail } from './email.js';
 import { renderReativacao } from './reativacao.js';
 import { renderCliques } from './cliques.js';
 import { renderSegundo } from './segundo.js';
+import { renderCampanhas } from './campanhas.js';
 import { doMercado, mercadoDe, noMercado } from './mercado.js';
 import { renderAll } from './clientes.js';
 
@@ -113,6 +114,7 @@ export function goTo(n){
   if(n==='dashboard')renderDash();
   if(n==='imoveis')renderImoveis();
   if(n==='email'){initEmail();renderReativacao().then(renderCliques);renderSegundo();}
+  if(n==='campanhas')renderCampanhas();
 }
 export function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebar-overlay').classList.toggle('open');}
 export function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('open');}

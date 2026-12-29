@@ -26,6 +26,14 @@ export function telaAcesa() {
   return () => { fim = true; document.removeEventListener('visibilitychange', voltou); travas.forEach(t => t.release().catch(() => {})); };
 }
 
+export async function reduzirFoto(arq) {                               // reduz no aparelho: 1200 px e no maximo uns 500 KB. -> data:image/jpeg ou erro
+  const url = URL.createObjectURL(arq), img = new Image(); try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const cv = document.createElement('canvas'), k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)); cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+  let f; for (const q of [.85, .7, .55, .4]) { f = cv.toDataURL('image/jpeg', q); if (f.length <= 690000) break; }
+  if (!f.startsWith('data:image/jpeg') || f.length > 690000) throw new Error('foto'); return f;
+}
+
 export async function resumoDe(texto) {                                // identifica o conteudo de um envio em massa
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
   return [...new Uint8Array(b)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

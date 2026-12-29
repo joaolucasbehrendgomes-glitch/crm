@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Não receber mais e-mails · João Lucas</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f3ec;color:#2b2b2b;font:18px/1.6 Arial,sans-serif}main{max-width:440px;margin:24px;padding:32px 28px;background:#fff;border:1px solid #e3ddd0;border-radius:12px}h1{font:26px/1.3 Georgia,serif;margin:0 0 12px}button{width:100%;min-height:52px;margin-top:8px;border:0;border-radius:8px;background:#14213d;color:#fff;font:bold 17px Arial,sans-serif;cursor:pointer}button:disabled{opacity:.6}button:focus-visible{outline:3px solid #d9b45b;outline-offset:2px}</style></head>
+<body><main><h1 id="titulo">Não receber mais e-mails</h1><p id="texto" role="status">Toque no botão e o João Lucas não te manda mais e-mails.</p><button id="sair">Não quero mais receber</button></main>
+<script>
+// o codigo da pessoa vem depois do # e so vai para a funcao "sair". Abrir a pagina nao tira ninguem: so o botao
+const id = /^#([0-9a-f]{32})$/.exec(location.hash)?.[1], bt = document.getElementById('sair'), texto = document.getElementById('texto'), titulo = document.getElementById('titulo');
+const manual = 'É só responder o e-mail com a palavra SAIR.';
+if (!id) { bt.hidden = true; texto.textContent = 'Este link veio incompleto. ' + manual; }
+bt.onclick = async () => {
+  bt.disabled = true; bt.textContent = 'Um instante...'; let r = null;
+  try { r = await fetch('https://acxkubuwfwdxmkrykbds.supabase.co/functions/v1/sair/' + id, { method: 'POST' }); } catch (e) { /* sem rede */ }
+  if (r?.ok) { bt.hidden = true; titulo.textContent = 'Pronto'; texto.textContent = 'Você não vai mais receber estes e-mails. Obrigado por avisar.'; return; }
+  bt.disabled = false; bt.textContent = 'Tentar de novo'; texto.textContent = 'Não consegui agora. Tente de novo ou responda o e-mail com a palavra SAIR.';
+};
+</script></body></html>

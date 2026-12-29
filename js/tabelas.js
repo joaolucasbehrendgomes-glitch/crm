@@ -18,5 +18,7 @@ export const tabelaEnviados = () => _sb.from('emails_enviados');
 export const tabelaLinks = () => _sb.from('email_links');
 export const tabelaSegundo = () => _sb.from('email_segundo');
 export const tabelaRespostas = () => _sb.from('email_respostas');
+export const tabelaCampanhas = () => _sb.from('email_campanhas');
+export const tabelaParados = () => _sb.from('email_parados');
 
 Object.assign(window, { tabelaClientes, tabelaDadosFinanceiros, tabelaImoveis, tabelaInteracoes, tabelaLogAtividades, tabelaNotas, tabelaProfiles, tabelaVisitas, tabelaConversas, tabelaMensagens, tabelaResumos });

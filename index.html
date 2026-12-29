@@ -958,6 +958,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
       <div class="nav-item" id="nav-dashboard" onclick="goTo('dashboard')"><span class="nav-icon">📊</span>Dashboard</div>
       <div class="nav-item" id="nav-visitas" onclick="goTo('visitas')"><span class="nav-icon">📅</span>Visitas</div>
       <div class="nav-item" id="nav-email" onclick="goTo('email')"><span class="nav-icon">📧</span>E-mail em Massa</div>
+      <div class="nav-item" id="nav-campanhas" onclick="goTo('campanhas')"><span class="nav-icon">🗓️</span>Campanhas</div>
       <div class="nav-item" id="nav-admin" onclick="goTo('admin')" style="display:none"><span class="nav-icon">👥</span>Usuários</div>
     </div>
     <div class="sidebar-footer">
@@ -1090,10 +1091,18 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
     </div>
 
     <!-- VIEW: EMAIL -->
+    <div class="view" id="view-campanhas" style="overflow-y:auto">
+      <div class="email-scroll">
+        <div class="section-title">Campanhas de <span>E-mail</span></div>
+        <style>#view-campanhas .em2-box{max-width:900px;margin-bottom:16px}#view-campanhas .em2-box[hidden]{display:none}#view-campanhas .fi{width:100%;margin-bottom:10px;font-size:16px}#view-campanhas .em2-rot{display:block;color:var(--text2);margin-bottom:4px}#view-campanhas textarea.fi{line-height:1.6;resize:vertical}#view-campanhas .reat-sub{margin-bottom:6px}#view-campanhas .reat-bts{display:flex;flex-wrap:wrap;gap:8px}#view-campanhas .em2-sel-btn{min-height:40px;font-size:13px;padding:8px 14px}#view-campanhas .em2-sel-btn[hidden]{display:none}.camp-topo{margin-top:10px}.camp-info{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}.camp-info .seg-estado{white-space:nowrap}.camp-aviso{font-size:12px;color:var(--gold);margin:4px 0;overflow-wrap:anywhere}.camp-datas{display:flex;flex-wrap:wrap;gap:0 12px}.camp-datas>div{flex:1 1 180px;min-width:0}.camp-carga{margin-top:14px;padding-top:12px;border-top:1px solid var(--border2)}#camp-prev img{max-width:100%}</style>
+        <div class="em2-box" id="camp-editor" hidden></div>
+        <div id="camp-corpo"></div>
+      </div>
+    </div>
     <div class="view" id="view-email" style="overflow-y:auto">
       <div class="email-scroll">
         <div class="section-title" id="em2-topo">Enviar e-mail em <span>Massa</span></div>
-        <div class="em2-linha em2-atalho"><button class="em2-sel-btn" onclick="document.getElementById('em2-reat').scrollIntoView({behavior:'smooth'})">🔁 Ir para "Reativar a base antiga"</button></div>
+        <div class="em2-linha em2-atalho"><button class="em2-sel-btn" onclick="document.getElementById('em2-reat').scrollIntoView({behavior:'smooth'})">🔁 Ir para "Reativar a base antiga"</button><button class="em2-sel-btn" onclick="goTo('campanhas')">🗓️ Campanhas do ano</button></div>
         <style>.reat{background:var(--card,transparent);border:1px solid var(--border,#8884);border-radius:12px;padding:16px;margin-bottom:16px}.reat-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border,#8884)}.reat-sub,.reat-num,.reat-vazio{font-size:12px;color:var(--text2,inherit);overflow-wrap:anywhere}.reat-num,.reat-vazio{padding:8px 0}.reat-bts{display:flex;flex-wrap:wrap;gap:6px}.reat-tit{font-weight:700;margin:14px 0 6px}#reat-previa:not(:empty){margin-top:14px}#reat-previa table{min-width:0}#reat-previa .fi{width:100%;margin:4px 0 10px;font-size:16px}#reat-arte{margin-top:14px;overflow-x:auto}.reat-todos{margin:6px 0 12px}.reat-lote{padding:10px 0;font-weight:700}.reat-enviar{border-color:var(--gold);color:var(--gold);font-weight:700}@media(max-width:640px){.reat-todos{min-height:44px}.reat .em2-sel-btn{min-height:44px;font-size:14px;padding:8px 14px}}</style>
                 <div class="em2-wrap">
           <div id="em2-prontos" hidden></div>
