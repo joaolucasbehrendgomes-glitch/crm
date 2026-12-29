@@ -1,6 +1,6 @@
 // Sala: envio. Manda UM e-mail pela funcao enviar-email (Gmail do corretor, no servidor). Nada abre no navegador.
 import { _sb } from './config.js';
-import { tabelaModelos } from './tabelas.js';
+import { tabelaEnviados, tabelaModelos } from './tabelas.js';
 
 const PARA_TUDO = ['sem_login', 'nao_e_dono', 'sem_config', 'limite', 'senha', 'banco', 'rede'];   // insistir com a pessoa seguinte nao adianta
 export const pausa = () => new Promise(r => setTimeout(r, window.__pausaEnvio ?? 3000));          // um de cada vez, com folga
@@ -32,9 +32,17 @@ export async function resumoDe(texto) {                                // identi
 }
 
 export async function lerModelos() {                                   // {} quando nao ha ou nao deu para ler
-  const { data, error } = await tabelaModelos().select('nome,assunto,corpo').order('nome');
+  const { data, error } = await tabelaModelos().select('nome,assunto,corpo,atualizado_em').order('nome');
   if (error) throw error;
   return Object.fromEntries(data.map(m => [m.nome, m]));
+}
+export async function lerEnviados() {                                  // e-mails em massa que sairam
+  const tudo = [];
+  for (let de = 0; ; de += 1000) {                                     // o Supabase devolve no maximo 1000 por vez
+    const { data, error } = await tabelaEnviados().select('id,para,assunto,criado_em').eq('status', 'enviado').like('chave', 'massa|%').order('id').range(de, de + 999);
+    if (error) throw error;
+    tudo.push(...data); if (data.length < 1000) return tudo;
+  }
 }
 export async function lerFoto(nome) {
   const { data, error } = await tabelaModelos().select('foto').eq('nome', nome).maybeSingle();

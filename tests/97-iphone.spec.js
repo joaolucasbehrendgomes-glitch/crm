@@ -36,18 +36,18 @@ test('envio pronto: abre com o texto, a foto e so as pessoas da lista; nada sai 
   await page.evaluate(() => { em2Contacts.crm.find(c => c.leadId === 'c').checked = true; });                      // quem estava marcado antes sai
   await pronto(page).click(); await expect(page.locator('#toast')).toContainText('2 de 4 pessoas marcadas'); expect(await marcados(page)).toEqual(['a', 'b']);
   await expect(page.locator('#em2-prev-subj')).toHaveText('Ana, um 2027 de grandes conquistas!'); await expect(page.locator('#em2-prev-body')).not.toContainText('{foto}');
-  const ordem = await page.locator('#em2-prev-body').innerHTML(); expect(ordem.indexOf('redes sociais.')).toBeGreaterThan(0); expect(ordem.indexOf('<img')).toBeGreaterThan(ordem.indexOf('redes sociais.')); expect(ordem.indexOf('Um grande abraço')).toBeGreaterThan(ordem.indexOf('<img'));
+  const ordem = await page.locator('#em2-prev-body').innerHTML(); expect(ordem.indexOf('podes contar comigo.')).toBeGreaterThan(0); expect(ordem.indexOf('<img')).toBeGreaterThan(ordem.indexOf('podes contar comigo.')); expect(ordem.indexOf('Um grande abraço')).toBeGreaterThan(ordem.indexOf('<img'));
   await expect(page.locator('#em2-prev-body img')).toHaveCount(1); expect(await page.locator('#em2-prev-body img').evaluate(i => i.decode().then(() => i.naturalWidth))).toBe(1200);
   expect(r.saiu).toEqual([]);
   page.once('dialog', d => d.dismiss()); await page.locator('#em2-enviar').click(); await expect(page.locator('#em2-enviar')).toBeEnabled(); await page.waitForTimeout(150); expect(r.saiu).toEqual([]); expect(await page.evaluate(() => window.__luz)).toEqual([]);
   page.once('dialog', d => { expect(d.message()).toContain('Enviar agora 2 e-mail(s) (2 do CRM)'); d.accept(); }); await page.locator('#em2-enviar').click(); await expect(page.locator('#em2-andamento')).toContainText('2 enviado(s).');
   expect(r.saiu.map(x => x.para).sort()).toEqual(['a@exemplo.test', 'b@exemplo.test']);
-  for (const x of r.saiu) { expect(x.texto + x.html + x.assunto).not.toContain('{'); expect(x.texto).toContain('redes sociais.\n\nUm grande abraço'); expect(x.html.match(/cid:foto@crm/g)).toHaveLength(1); expect(x.foto).toMatch(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/); expect(x.foto.length).toBeLessThanOrEqual(700000); expect(x.html.length).toBeLessThan(60000); expect(JSON.stringify(x).length).toBeLessThan(900000); }
+  for (const x of r.saiu) { expect(x.texto + x.html + x.assunto).not.toContain('{'); expect(x.texto).toContain('podes contar comigo.\n\nUm grande abraço'); expect(x.html.match(/cid:foto@crm/g)).toHaveLength(1); expect(x.foto).toMatch(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/); expect(x.foto.length).toBeLessThanOrEqual(700000); expect(x.html.length).toBeLessThan(60000); expect(JSON.stringify(x).length).toBeLessThan(900000); }
   expect(await page.evaluate(() => window.__luz)).toEqual(['pede screen', 'solta']); expect(r.erros).toEqual([]);
 });
 test('envio pronto: tirar o aviso nao mexe em lead; modelo que sumiu avisa; sem lista nao aparece nada', async ({ page }) => {
   const r = await abrir(page, { modelos: [LISTA, { nome: 'lista|<img src=x onerror=window.__x=1>', assunto: 'massa|sumiu', corpo: 'a' }] });
-  await pronto(page).nth(1).click(); await expect(page.locator('#toast')).toContainText('não existe mais'); expect(await marcados(page)).toEqual([]); expect(await page.evaluate(() => window.__x)).toBeUndefined();
+  await page.locator('.em2-resto summary').click(); await pronto(page).nth(1).click(); await expect(page.locator('#toast')).toContainText('não existe mais'); expect(await marcados(page)).toEqual([]); expect(await page.evaluate(() => window.__x)).toBeUndefined();
   page.on('dialog', d => d.accept()); await page.getByRole('button', { name: 'Tirar este aviso' }).first().click(); await expect(pronto(page)).toHaveCount(1); await page.getByRole('button', { name: 'Tirar este aviso' }).click(); await expect(page.locator('#em2-prontos')).toBeHidden();
   expect(r.modelos).toEqual([]); expect(r.escritas.filter(e => e.tabela === 'clientes')).toEqual([]);
 });

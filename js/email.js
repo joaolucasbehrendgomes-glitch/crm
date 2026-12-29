@@ -2,10 +2,11 @@
 import { doMercado } from './mercado.js';
 import { S } from './estado.js';
 import { esc, escObj, showToast } from './utilidades.js';
-import { apagarModelo, enviarEmail, guardarModelo, lerFoto, lerModelos, pausa, resumoDe, resumoLote, telaAcesa } from './envio.js';
+import { apagarModelo, enviarEmail, guardarModelo, lerEnviados, lerFoto, lerModelos, pausa, resumoDe, resumoLote, telaAcesa } from './envio.js';
 import { lerMarcas, porNome, quemSaiu } from './reativacao.js';
 import { mercadoDe } from './mercado.js';
 import { goTo } from './utilidades.js';
+import { amigoDe, juntarNomes, nomeCerto } from './nomes.js';
 
 
 
@@ -66,12 +67,18 @@ export function em2Tratamento(nome) {
 export function em2ApplyVars(template, contato) {
   const saud = em2Saudacao();
   const trat = em2Tratamento(contato.nome);
-  return porNome(template.replace(/{saudacao}/g, saud), contato.nome)
+  return porAmigo(porNome(template.replace(/{saudacao}/g, saud), contato.nome), contato.nome)
     .replace(/{tratamento}/g, () => trat)
     .replace(/{imovel}/g, () => contato.imovel || 'imóvel exclusivo')
     .replace(/{local}/g, () => contato.local || 'nossa região')
     .replace(/{link}/g, () => contato.link || 'www.joaolucasjurere.com.br');
 }
+
+// {Meu amigo} = "Meu amigo" ou "Minha amiga". Sem certeza, a marca sai com a virgula e a frase comeca em maiuscula
+const AMIGO = /\{meu amigo\}/i;
+function porAmigo(t, nome) { const a = amigoDe(nome); return a ? t.replace(/\{meu amigo\}/gi, a) : t.replace(/\{meu amigo\}[ \t]*,?[ \t]*(\p{L}?)/giu, (_, l) => l.toUpperCase()); }
+// texto pessoal, com a marca {Meu amigo}: nome que nao e nome (empresa, codigo) tambem nao entra no "Oi, {nome}" nem no assunto
+const comNome = (c, corpo) => AMIGO.test(corpo) ? { ...c, nome: nomeCerto(c.nome) } : c;
 
 // Inicializar email ao abrir aba
 export function initEmail() {
@@ -199,15 +206,19 @@ Abraço,
 João Lucas
 Corretor de Imóveis, CRECI/SC 49.088-F
 www.joaolucasjurere.com.br` },
-'pronto|Ano Novo 2027': { foto: 'img/ano-novo-2027.jpg', assunto: '{nome}, um 2027 de grandes conquistas!', corpo: `Oi, {nome}, tudo bem? Estava lembrando de ti, como tu estás? Tudo bem contigo e a família?
+'pronto|Ano Novo 2027': { foto: 'img/ano-novo-2027.jpg', assunto: '{nome}, um 2027 de grandes conquistas!', corpo: `Oi, {nome}, tudo bem? Estava lembrando de ti. Como tu estás? Tudo bem contigo e com a família?
 
-Espero que o teu Natal tenha sido maravilhoso. Quero te desejar um 2027 cheio de saúde, repleto de boas conquistas, boas energias, muito amor, paz e união.
+Espero que o teu Natal tenha sido maravilhoso. Quero te desejar um 2027 cheio de saúde, boas conquistas, boas energias, muito amor, paz e união.
 
-Então é isso, {nome}! Espero que esteja tudo maravilhosamente bem contigo e a família. Se precisares de algo, sabes que tens um amigo e corretor de imóveis aqui. E em caso de qualquer dúvida ou sugestão no futuro próximo, estando ao meu alcance, podes contar comigo. Fica à vontade para me chamar por aqui, me ligar ou me chamar no WhatsApp, e até nas minhas redes sociais.
+{Meu amigo}, aproveitando e falando de imóveis: se quiseres, te mantenho atualizado sobre o mercado imobiliário em 2027. Pode ser uma boa oportunidade de compra, para alavancar ou alugar. Ou, se pensas em vender, a melhor forma de vender mais rápido, com um material à altura do teu imóvel.
+
+É só responder este e-mail com um alô, dizendo o que gostarias de saber. Vou ser cirúrgico: te mando só o que pedires, sem encher a tua caixa de mensagens.
+
+Se preferires, me chama no WhatsApp. Fica à vontade, podes contar comigo.
 
 {foto}
 
-Um grande abraço para ti e a família. Mais uma vez, um feliz e próspero Ano Novo!
+Um grande abraço para ti e para a família, e um feliz e próspero Ano Novo!
 
 João Lucas
 Especialista em imóveis de alto padrão
@@ -219,8 +230,8 @@ const fotoDoSite = async caminho => {
 };
 const nomeDe = v => v.slice(v.indexOf('|') + 1);
 export async function em2LerModelos() {
-  try { const l = Object.entries(await lerModelos()), so = p => Object.fromEntries(l.filter(([n]) => n.startsWith(p))); modelosMassa = so(MASSA); listas = so(LISTA); } catch (e) { /* ficam os que ja tinha lido, os prontos e o texto que esta na tela */ }
-  desenharProntos();
+  try { const l = Object.entries(await lerModelos()), so = p => Object.fromEntries(l.filter(([n]) => n.startsWith(p))); modelosMassa = so(MASSA); listas = so(LISTA); juntarNomes(l.find(([n]) => n === 'nomes|raros')?.[1].corpo); } catch (e) { /* ficam os que ja tinha lido, os prontos e o texto que esta na tela */ }
+  desenharProntos(); contarEnviados();
   const sel = campo('em2-modelo'), cur = sel.value;
   sel.innerHTML = '<option value="">Texto da tela</option>' + [...Object.keys(modelosMassa), ...Object.keys(PRONTOS)].map(n => `<option value="${esc(n)}">${esc(nomeDe(n))}${PRONTOS[n] ? ' (pronto)' : ''}</option>`).join(''); const quer = carregado?.nome || cur; sel.value = modelosMassa[quer] || PRONTOS[quer] ? quer : '';
   if (carregado && !sel.value) { if (mudou()) { rascunho = carregado = null; em2UpdatePreview(); } else voltar(); }   // o modelo aberto foi apagado em outro aparelho
@@ -228,9 +239,19 @@ export async function em2LerModelos() {
 }
 // envio pronto = linha "lista|<nome>" em email_modelos: assunto = o modelo a abrir, corpo = os ids das fichas. Abrir so prepara a tela: quem envia e o corretor, no botao de sempre
 const idsDe = n => listas[n].corpo.split(/[\s,]+/).filter(Boolean);
+let enviados = [];                                                      // { para, assunto, criado_em } dos e-mails em massa que sairam. Vazio se nao deu para ler: quem impede repetir e a funcao de envio
+async function contarEnviados() { try { enviados = await lerEnviados(); } catch (e) { return; } desenharProntos(); }
+// quem ja recebeu ESTE e-mail: mesmo assunto (o trecho sem nome) e saiu depois de o lote ser montado
+function receberam(n) {
+  const l = listas[n], m = PRONTOS[l.assunto] || modelosMassa[l.assunto], trecho = m ? m.assunto.split(/\{[^}]*\}/).map(t => t.replace(/^[^\p{L}\d]+/u, '').trim().toLowerCase()).sort((x, y) => y.length - x.length)[0] : '';
+  return new Set(trecho ? enviados.filter(x => x.criado_em >= (l.atualizado_em || '') && String(x.assunto).toLowerCase().includes(trecho)).map(x => String(x.para).trim().toLowerCase()) : []);
+}
 function desenharProntos() {
-  const el = campo('em2-prontos'), ns = Object.keys(listas); el.hidden = !ns.length;
-  el.innerHTML = ns.map(n => `<div class="em2-box em2-pronta"><div><b>📨 ${esc(nomeDe(n))}</b><div class="reat-sub">E-mail pronto para ${idsDe(n).length} pessoas. Nada sai antes de você clicar em Enviar.</div></div><div class="reat-bts"><button class="em2-sel-btn reat-enviar" data-n="${esc(n)}" onclick="em2AbrirPronto(this.dataset.n)">Abrir e conferir</button><button class="em2-sel-btn" data-n="${esc(n)}" onclick="em2TirarPronto(this.dataset.n)">Tirar este aviso</button></div></div>`).join('');
+  const el = campo('em2-prontos'), ns = Object.keys(listas), aberto = el.querySelector('details')?.open; el.hidden = !ns.length;
+  const cartoes = ns.map(n => { const ids = new Set(idsDe(n)), sai = quemSaiu(), rec = receberam(n), gente = S.DB.filter(d => ids.has(String(d.id)) && d.email), foram = gente.filter(d => rec.has(mail(d))).length, fim = foram > 0 && gente.every(d => rec.has(mail(d)) || saiu(sai, { email: d.email, leadId: d.id }));
+    return { fim, html: `<div class="em2-box em2-pronta"><div><b>${fim ? '✅' : '📨'} ${esc(nomeDe(n))}</b><div class="reat-sub">${fim ? `Enviado: ${foram} de ${ids.size} pessoas.` : `E-mail pronto para ${ids.size} pessoas.${foram ? ` Já foram ${foram}.` : ''} Nada sai antes de você clicar em Enviar.`}</div></div><div class="reat-bts">${fim ? '' : `<button class="em2-sel-btn reat-enviar" data-n="${esc(n)}" onclick="em2AbrirPronto(this.dataset.n)">Abrir e conferir</button>`}<button class="em2-sel-btn" data-n="${esc(n)}" onclick="em2TirarPronto(this.dataset.n)">Tirar este aviso</button></div></div>` }; });
+  const [vez, ...resto] = [...cartoes.filter(c => !c.fim), ...cartoes.filter(c => c.fim)].map(c => c.html);   // o proximo a enviar fica a vista; os outros, um por dia, ficam dobrados
+  el.innerHTML = (vez || '') + (resto.length ? `<details class="em2-box em2-resto"${aberto ? ' open' : ''}><summary>Ver os outros ${resto.length} lotes (um por dia)</summary>${resto.join('')}</details>` : '');
 }
 export async function em2AbrirPronto(n) {
   if (!listas[n]) return; if (em2Enviando) { showToast('Já estou enviando. Aguarde terminar.', 'error'); return; }
@@ -239,10 +260,10 @@ export async function em2AbrirPronto(n) {
   if (em2Enviando) { showToast('Já estou enviando. Aguarde terminar.', 'error'); return; }   // clicou em Enviar durante a leitura
   if (carregado?.nome === modelo && mudou()) { if (!confirm('Você mudou este texto e não guardou como modelo. Abrir o original mesmo assim?')) return; voltar(); }
   await em2UsarModelo(modelo); if (carregado?.nome !== modelo || em2Enviando) return;   // ele preferiu ficar com o texto que estava na tela, ou a foto nao abriu
-  em2SyncCRM(); em2SelAll(false); const sai = quemSaiu(); let k = 0;
-  for (const c of S.em2Contacts.crm) if (ids.has(String(c.leadId)) && !saiu(sai, c)) { c.checked = true; k++; }
+  em2SyncCRM(); em2SelAll(false); const sai = quemSaiu(), rec = receberam(n); let k = 0, ja = 0;
+  for (const c of S.em2Contacts.crm) if (ids.has(String(c.leadId)) && !saiu(sai, c)) { if (rec.has(mail(c))) ja++; else { c.checked = true; k++; } }
   em2RenderAll(); campo('em2-conferir').scrollIntoView({ block: 'start' });
-  showToast(k === ids.size ? `${k} pessoas marcadas. Confira e clique em Enviar.` : `${k} de ${ids.size} pessoas marcadas: as outras saíram da lista ou estão escondidas pela chave de mercado do topo.`, k ? 'success' : 'error', 5000);
+  showToast(k + ja === ids.size ? `${k} pessoas marcadas. ${ja ? `${ja} já receberam. ` : ''}Confira e clique em Enviar.` : `${k} de ${ids.size} pessoas marcadas: as outras ${ja ? 'já receberam, ' : ''}saíram da lista ou estão escondidas pela chave de mercado do topo.`, k ? 'success' : 'error', 5000);
 }
 export async function em2TirarPronto(n) {
   if (!listas[n] || !confirm(`Tirar o aviso "${nomeDe(n)}"? Nenhum lead é apagado.`)) return;
@@ -408,8 +429,9 @@ export function em2UpdatePreview() {
   const id = campo('em2-prev-sel').value, all = [...S.em2Contacts.crm, ...S.em2Contacts.csv, ...S.em2Contacts.manual];
   const c = all.find(x => x.id === id) || { nome: 'Maria Silva', email: 'exemplo' };     // ninguem escolhido: mostra um exemplo
   campo('em2-prev-to').textContent = c.email === 'exemplo' ? 'Exemplo (ninguém escolhido ainda)' : `Para: ${c.nome || '—'} <${c.email}>`;
-  campo('em2-prev-subj').textContent = assuntoDe(campo('em2-assunto').value, c) || '(sem assunto)';
-  campo('em2-prev-body').innerHTML = em2Html(em2ApplyVars(corpo ? corpo.value : '', c) + '\n\n' + EM2_SAIDA, foto).replace('src="cid:foto@crm"', () => `src="${esc(foto)}"`);
+  const x = comNome(c, corpo?.value || '');
+  campo('em2-prev-subj').textContent = assuntoDe(campo('em2-assunto').value, x) || '(sem assunto)';
+  campo('em2-prev-body').innerHTML = em2Html(em2ApplyVars(corpo ? corpo.value : '', x) + '\n\n' + EM2_SAIDA, foto).replace('src="cid:foto@crm"', () => `src="${esc(foto)}"`);
 }
 
 export async function em2EnviarEmails() {
@@ -435,16 +457,16 @@ export async function em2EnviarEmails() {
     for(let i = 0; i < selecionados.length; i++) {
       if(em2Enviando.parar) { fim = 'Você parou.'; break; }
       if(em2Enviando.tirados.has(mail(selecionados[i]))) { tirados++; continue; }   // tirou no meio do envio
-      const c = selecionados[i], para = c.email.trim(), texto = em2ApplyVars(corpo, c) + '\n\n' + EM2_SAIDA;
+      const c = selecionados[i], x = comNome(c, corpo), para = c.email.trim(), texto = em2ApplyVars(corpo, x) + '\n\n' + EM2_SAIDA;
       st.innerHTML = `Enviando ${i + 1} de ${selecionados.length}. Deixe esta página aberta. <button class="em2-sel-btn" onclick="em2Parar()">Parar</button>`;
-      const r = await enviarEmail({ para, assunto: assuntoDe(assunto, c), texto: semMarca(texto), html: em2Html(texto, fotoAgora), foto: fotoAgora, cliente: c.leadId, chave: `massa|${conteudo}|${para.toLowerCase()}` });
+      const r = await enviarEmail({ para, assunto: assuntoDe(assunto, x), texto: semMarca(texto), html: em2Html(texto, fotoAgora), foto: fotoAgora, cliente: c.leadId, chave: `massa|${conteudo}|${para.toLowerCase()}` });
       if(r.ok) ok++; else if(r.feito) repetidos++; else (r.duvida ? duvidas : naoFoi).push(`${c.nome || para}: ${r.mensagem}`);
       if(r.feito) desmarcar(para);
       if(r.parar) { fim = 'Parei aqui: ' + r.mensagem; break; }
       if(r.ok && i < selecionados.length - 1) await pausa();
     }
   } finally {
-    window.removeEventListener('beforeunload', segurar); apagarTela(); em2Enviando = null; bt.disabled = false; bt.textContent = rotulo; em2RenderAll();
+    window.removeEventListener('beforeunload', segurar); apagarTela(); em2Enviando = null; bt.disabled = false; bt.textContent = rotulo; em2RenderAll(); contarEnviados();
   }
   st.textContent = resumoLote(ok, naoFoi, duvidas) + (repetidos ? ` ${repetidos} já tinham recebido este mesmo e-mail.` : '') + (tirados ? ` ${tirados} você tirou no meio.` : '') + (fim ? ' ' + fim : '');
   showToast(`${ok} e-mail(s) enviado(s).`, naoFoi.length || duvidas.length ? 'error' : 'success', 5000);
