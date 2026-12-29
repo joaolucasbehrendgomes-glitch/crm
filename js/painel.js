@@ -6,6 +6,8 @@ import { tabelaInteracoes } from './tabelas.js';
 import { saveInteraction } from './atendimento.js';
 import { renderConversas } from './conversas.js';
 import { doMercado } from './mercado.js';
+import { lerCliques, quemClicou } from './cliques.js';
+import { lerMarcas, quemSaiu } from './reativacao.js';
 
 
 
@@ -93,10 +95,13 @@ export async function renderFila(){
     if(!data||!data.length)break;
     interacoes=interacoes.concat(data);de+=data.length;
   }
+  // quem clicou no e-mail vem primeiro. Sem conseguir ler, a lista sai como sempre
+  let cliques=new Map();
+  try{const [links,leu]=await Promise.all([lerCliques(),lerMarcas()]);if(leu)cliques=new Map(quemClicou(links,S.DB,{saiu:quemSaiu(),donoId:S.currentUser?.id}).pessoas.filter(g=>g.c).map(g=>[g.c.id,g.quando]));}catch(e){console.error('renderFila, cliques:',e.message);}
   if(pedido!==pedidoFila)return;   // chegou outro pedido mais novo
   // sem os contatos a lista mandaria ligar de novo para quem acabou de ser atendido
   if(falhou){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Não consegui ler os contatos. Reabra o painel.</div>';return;}
-  const fila=filaDoDia(doMercado(S.DB),interacoes,{donoId:S.currentUser?.id});
+  const fila=filaDoDia(doMercado(S.DB),interacoes,{donoId:S.currentUser?.id,cliques});
   if(!fila.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:20px;text-align:center">Ninguém na fila hoje</div>';return;}
   el.innerHTML=fila.map(raw=>{const c=escObj(raw),av=avClr(raw.nome),wl=buildWA(raw.telefone);return`<div class="ait fila-item"><div class="ait-av" style="background:${av}20;color:${av}">${esc(initials(raw.nome))}</div><div class="ait-info"><div class="ait-name">${c.nome}</div><div class="ait-sub">${esc(raw.telefone)} · ${c.porques.join(' · ')}</div></div><div class="ait-right"><span style="color:${sc2c(c.nota)};font-weight:700;font-size:15px">${c.nota}</span>${wl?`<a href="${wl}" target="_blank" rel="noopener" class="wa-pill">💬 WA</a>`:''}<button class="exp-btn green fila-liguei" data-id="${c.id}">✓ Liguei</button></div></div>`;}).join('');
   el.querySelectorAll('.fila-liguei').forEach(b=>b.onclick=async()=>{

@@ -5,8 +5,10 @@ import { S } from './estado.js';
 import { noMercado } from './mercado.js';
 import { buildWA, esc, showToast } from './utilidades.js';
 import { calcNota, temTelefone } from './nota.js';
-import { apagarModelo, enviarEmail, guardarModelo, lerModelos, pausa, resumoLote, telaAcesa } from './envio.js';
+import { apagarModelo, enviarEmail, guardarModelo, lerEnviados, lerModelos, pausa, resumoLote, telaAcesa } from './envio.js';
 import { tabelaClientes, tabelaFollowUps, tabelaInteracoes } from './tabelas.js';
+import { porNome, primeiroNome } from './texto.js';
+export { porNome, primeiroNome };
 
 export const LOTE_DO_DIA = 30;
 export const MESES = [0, 3, 6, 12];          // quando sai cada e-mail, contado do primeiro
@@ -24,10 +26,6 @@ export const TEXTOS = [
 ];
 
 // ---- contas puras (testaveis sem tela) ----
-export function primeiroNome(nome) {
-  const p = String(nome || '').trim().split(/\s+/)[0];
-  return /^\p{L}[\p{L}'’-]+$/u.test(p) ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '';
-}
 export const emailValido = e => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(String(e || '').trim());
 const normal = e => String(e || '').trim().toLowerCase();
 const chave = (c, etapa) => PREFIXO + [etapa, c.id, normal(c.email)].join('|');
@@ -79,8 +77,6 @@ export function loteDeHoje(clientes, linhas, interacoes = [], { agora = new Date
 
 // modelo = { assunto, corpo } editado pelo corretor; {nome} vira o primeiro nome. Saudacao, assinatura e o aviso de SAIR entram sempre.
 export const corpoPadrao = etapa => TEXTOS[etapa - 1].linhas.join('\n\n');
-// {nome} = primeiro nome. Sem nome (ou nome estranho): no comeco da frase leva junto a virgula seguinte e poe maiuscula; no meio, a virgula anterior. Nunca engole quebra de linha
-export function porNome(s, nome) { const n = primeiroNome(nome); return (n ? String(s).replaceAll('{nome}', () => n) : String(s).replace(/(^|\n|[.!?][ \t]+)\{nome\}[ \t]*[,!:]?[ \t]*(\p{L}?)/gu, (_, a, l) => a + l.toUpperCase()).replace(/,?[ \t]*\{nome\}/g, '')).trim(); }
 export function montarEmail(c, etapa, modelo = null) {
   const t = TEXTOS[etapa - 1], n = primeiroNome(c.nome), oi = n ? `Olá, ${n}!` : 'Olá!';
   const por = s => porNome(s, c.nome);
@@ -89,7 +85,7 @@ export function montarEmail(c, etapa, modelo = null) {
   const texto = [oi, ...linhas, 'Abraço,\n' + ASSINATURA.join('\n'), SAIDA].join('\n\n');
   const p = 'margin:0 0 16px;font:16px/1.6 Arial,sans-serif;color:#2b2b2b';
   // so tabela e cor: o Gmail descarta estilo de pagina e imagem embutida
-  const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border:1px solid #e3ddd0"><tr><td bgcolor="#14213d" style="background:#14213d;padding:28px 32px"><div style="font:12px Arial,sans-serif;letter-spacing:2px;color:#d9b45b">JOÃO LUCAS · CORRETOR DE IMÓVEIS</div><div style="font:26px/1.3 Georgia,serif;color:#ffffff;margin-top:8px">${esc(titulo)}</div></td></tr><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:28px 32px"><p style="${p}">${esc(oi)}</p>${linhas.map(l => `<p style="${p}">${esc(l).replace(/\n/g, '<br>')}</p>`).join('')}<p style="${p};margin-bottom:0">Abraço,<br><b>${ASSINATURA[0]}</b><br>${ASSINATURA[1]}<br><a href="https://${ASSINATURA[2]}" style="color:#8a6a1f">${ASSINATURA[2]}</a></p></td></tr><tr><td bgcolor="#f6f3ec" style="background:#f6f3ec;padding:14px 32px;font:12px/1.5 Arial,sans-serif;color:#5c5c5c">${SAIDA}</td></tr></table>`;
+  const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border:1px solid #e3ddd0"><tr><td bgcolor="#14213d" style="background:#14213d;padding:28px 32px"><div style="font:12px Arial,sans-serif;letter-spacing:2px;color:#d9b45b">JOÃO LUCAS · CORRETOR DE IMÓVEIS</div><div style="font:26px/1.3 Georgia,serif;color:#ffffff;margin-top:8px">${esc(titulo)}</div></td></tr><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:28px 32px"><p style="${p}">${esc(oi)}</p>${linhas.map(l => `<p style="${p}">${esc(l).replace(/\n/g, '<br>')}</p>`).join('')}<p style="${p};margin-bottom:0">Abraço,<br><b>${ASSINATURA[0]}</b><br>${ASSINATURA[1]}<br><a href="https://${ASSINATURA[2]}" style="color:#8a6a1f">Ver o meu site</a></p></td></tr><tr><td bgcolor="#f6f3ec" style="background:#f6f3ec;padding:14px 32px;font:12px/1.5 Arial,sans-serif;color:#5c5c5c">${SAIDA}</td></tr></table>`;
   return { para: c.email.trim(), assunto, texto, html, cliente: c.id, chave: PREFIXO + etapa + '|' + normal(c.email) };   // por endereco: o gemeo nao recebe de novo
 }
 
@@ -106,6 +102,7 @@ export function linhasDeEnvio(c, etapa, donoId, agora = new Date(), inicio = ago
 }
 
 // ---- tela ----
+let receberam = new Set();                                           // enderecos que receberam e-mail em massa: tambem podem responder ou pedir para sair
 let lidas = false, resultado = '';                                                     // como terminou o ultimo lote: fica na tela, um aviso nao cobre o outro
 let modelos = {}, modelosLidos = false, aberto = null, lote = null;                          // aberto = pessoa na previa; lote = { total, feitos, parar } durante o envio de todos
 let linhas = [], interacoes = [], pedido = 0, atual = [], gravando = false, redesenhar = false, desenhadoEm = 0, ultimo = null;
@@ -129,6 +126,7 @@ export async function renderReativacao() {
   if (gravando || lote) { redesenhar = true; return; }                         // uma leitura nova aqui faria a gravacao em curso desistir
   const meu = pedido + 1;
   try { modelos = await lerModelos(); modelosLidos = true; } catch (e) { modelosLidos = false; }
+  try { receberam = new Set((await lerEnviados()).map(e => normal(e.para))); } catch (e) { /* fica a lista que ja tinha */ }
   try { if (await ler()) desenhar(); else if (gravando) redesenhar = true; }
   catch (e) { if (meu === pedido) { atual = []; el.innerHTML = '<div class="reat-vazio">Não consegui ler o andamento agora. Para não repetir e-mail para ninguém, a lista não aparece. Tente abrir de novo.</div>'; } }
 }
@@ -162,7 +160,7 @@ function desenhar() {
   const lista = atual.length ? atual.map(({ c, etapa }, i) => `<div class="reat-item"><div><b>${esc(c.nome || c.email)}</b><div class="reat-sub">${esc(c.email)} · e-mail ${etapa} de ${MESES.length}</div></div><div class="reat-bts">
     <button class="em2-sel-btn" onclick="reatVer(${i})">Ver e editar</button><button class="em2-sel-btn reat-enviar" onclick="reatEnviar(${i})">Enviar</button><button class="em2-sel-btn" onclick="reatMarcar(${i},'enviado')">Já enviei por fora</button><button class="em2-sel-btn" onclick="reatMarcar(${i},'saiu')">Não quer receber</button></div></div>`).join('')
     : `<div class="reat-vazio">${r.feitosHoje >= LOTE_DO_DIA ? 'O lote de hoje terminou. Amanhã tem mais.' : 'Ninguém para hoje.'}</div>`;
-  const enviados = meus.filter(c => { const a = and.de(c); return (a.feitos || a.respondeu) && !a.saiu; });
+  const enviados = meus.filter(c => { const a = and.de(c); return (a.feitos || a.respondeu || receberam.has(normal(c.email))) && !a.saiu; });
   el.innerHTML = topo + (resultado && !lote ? `<div class="reat-lote" role="status">${esc(resultado)}</div>` : '') + geral + lista + `<div class="reat-tit">Alguém respondeu?</div><div class="reat-bts"><select id="reat-quem" aria-label="Quem respondeu"><option value="">Escolha a pessoa...</option>${enviados.map(c => `<option value="${esc(c.id)}">${esc(c.nome || c.email)}</option>`).join('')}</select><button class="em2-sel-btn" onclick="reatRetorno('respondeu')">Respondeu</button><button class="em2-sel-btn" onclick="reatRetorno('saiu')">Pediu para sair</button></div>`
     + resp.map(c => `<div class="reat-item"><div><b>${esc(c.nome || c.email)}</b><div class="reat-sub">respondeu ao e-mail</div></div>${temTelefone(c) && buildWA(c.telefone) ? `<a class="wa-pill" target="_blank" rel="noopener" href="${esc(buildWA(c.telefone))}">💬 WhatsApp</a>` : ''}</div>`).join('');
 }

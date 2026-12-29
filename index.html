@@ -720,7 +720,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
 @media(max-width:900px),(pointer:coarse){
   input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{font-size:16px !important;min-height:44px}
   select{-webkit-appearance:none;appearance:none;padding-right:32px !important;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a8f9c' stroke-width='2'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important}
-  .menu-toggle,.btn-theme,.btn-add,.user-badge,.fclear,.act-btn,.del-btn,.kcard-del,.litem-del,.exp-btn,.hist-add-btn,.nota-save-btn,.hist-form-save,.mf-cancel,.mf-save,.btn-cancel,.btn-save,.btn-primary,.btn-secondary,.dbt,.em2-sel-btn,.em2-tab{min-height:44px;min-width:44px}
+  .menu-toggle,.btn-theme,.btn-add,.user-badge,.fclear,.act-btn,.del-btn,.kcard-del,.litem-del,.exp-btn,.hist-add-btn,.hist-del-btn,.nota-save-btn,.hist-form-save,.mf-cancel,.mf-save,.btn-cancel,.btn-save,.btn-primary,.btn-secondary,.dbt,.em2-sel-btn,.em2-tab{min-height:44px;min-width:44px}
   .mercado-chave button{min-height:40px;min-width:36px}
   .dbt,.wa-pill,.wa{display:inline-flex;align-items:center;justify-content:center;min-height:40px}
   .wa-pill,.wa{padding:0 12px}.wa{padding-left:0}
@@ -1095,6 +1095,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
         <style>.reat{background:var(--card,transparent);border:1px solid var(--border,#8884);border-radius:12px;padding:16px;margin-bottom:16px}.reat-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border,#8884)}.reat-sub,.reat-num,.reat-vazio{font-size:12px;color:var(--text2,inherit);overflow-wrap:anywhere}.reat-num,.reat-vazio{padding:8px 0}.reat-bts{display:flex;flex-wrap:wrap;gap:6px}.reat-tit{font-weight:700;margin:14px 0 6px}#reat-previa:not(:empty){margin-top:14px}#reat-previa table{min-width:0}#reat-previa .fi{width:100%;margin:4px 0 10px;font-size:16px}#reat-arte{margin-top:14px;overflow-x:auto}.reat-todos{margin:6px 0 12px}.reat-lote{padding:10px 0;font-weight:700}.reat-enviar{border-color:var(--gold);color:var(--gold);font-weight:700}@media(max-width:640px){.reat-todos{min-height:44px}.reat .em2-sel-btn{min-height:44px;font-size:14px;padding:8px 14px}}</style>
                 <div class="em2-wrap">
           <div id="em2-prontos" hidden></div>
+          <div class="em2-box" id="em2-cliques" hidden></div>
 
           <!-- MODELO E FOTO -->
           <div class="em2-box">
@@ -1189,6 +1190,8 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
           </div>
 
         </div>
+        <div class="em2-box seg-caixa" id="em2-segundo" hidden></div>
+        <style>.em2-dobra summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:14px}.em2-dobra .em2-pronta{margin-top:12px}.seg-caixa{max-width:900px;margin:16px 0}.seg-estado{margin-left:auto;padding:3px 10px;border-radius:20px;border:1px solid var(--border2);color:var(--text2);font-size:11px}.seg-estado.on{background:#064e3b;color:#6ee7b7;border-color:#065f46}.seg-caixa .em2-rot{color:var(--text2)}.seg-prazo .em2-rot{flex:1}.em2-linha.seg-prazo .fi{flex:0 0 90px;min-width:90px;text-align:center}.seg-caixa .fi{width:100%;margin-bottom:10px}.seg-caixa textarea.fi{line-height:1.6;resize:vertical}.seg-bts{margin:12px 0}.seg-como{font-size:12px;color:var(--text2)}.seg-como.sim{color:var(--gold);font-weight:600}.seg-caixa #seg-lista{margin-bottom:10px}#em2-cliques .reat-item:first-of-type{margin-top:0}#em2-cliques>.reat-sub{margin-bottom:8px}</style>
         <div id="em2-reat"><div class="reat"><div class="em2-box-title">🔁 Reativar a base antiga</div><div class="reat-sub">Confira o lote do dia e clique em Enviar: cada pessoa recebe o e-mail dela, com o nome, pelo seu Gmail. A resposta chega no seu Gmail. Quem responder sai da fila e aparece com o botão do WhatsApp.</div><div id="reat-corpo"></div><div id="reat-previa"></div></div></div>
       </div>
     </div>

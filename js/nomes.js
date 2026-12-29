@@ -39,3 +39,8 @@ const primeiro = nome => String(nome || '').trim().replace(TITULO, '').split(/\s
 export function nomeCerto(nome) { const p = primeiro(nome); return HOMEM.has(p) || MULHER.has(p) || DOIS.has(p) ? String(nome).trim().replace(TITULO, '') : ''; }
 // "Meu amigo", "Minha amiga" ou vazio (serve aos dois, nao e nome, ou a ficha e de duas pessoas: "Ana e Beto")
 export function amigoDe(nome) { const p = primeiro(nome); return /\s(?:e|&)\s/i.test(String(nome || '')) ? '' : HOMEM.has(p) ? 'Meu amigo' : MULHER.has(p) ? 'Minha amiga' : ''; }
+// marcas do segundo e-mail, alem de {nome}. {como vai} e {o senhor} mudam para homem, mulher ou sem certeza
+const TRATO = { 'como vai': ['Como está o amigo? Como vai o senhor e a família?', 'Como está a amiga? Como vai a senhora e a família?', 'Como estás? E a família, todo mundo bem?'], 'o senhor': ['o senhor', 'a senhora', 'ti'] };
+export function porTrato(t, nome) { const a = amigoDe(nome), i = a === 'Meu amigo' ? 0 : a ? 1 : 2; return String(t).replace(/\{(como vai|o senhor)\}/g, (_, k) => TRATO[k][i]); }
+// sobrou chave depois de tirar as marcas que existem: ela sairia escrita no e-mail. O banco confere a mesma coisa (segundo.sql)
+export const marcaErrada = t => /[{}]/.test(String(t).replace(/\{(?:nome|como vai|o senhor)\}/g, ''));

@@ -3,10 +3,12 @@ import { doMercado } from './mercado.js';
 import { S } from './estado.js';
 import { esc, escObj, showToast } from './utilidades.js';
 import { apagarModelo, enviarEmail, guardarModelo, lerEnviados, lerFoto, lerModelos, pausa, resumoDe, resumoLote, telaAcesa } from './envio.js';
-import { lerMarcas, porNome, quemSaiu } from './reativacao.js';
+import { lerMarcas, quemSaiu } from './reativacao.js';
 import { mercadoDe } from './mercado.js';
 import { goTo } from './utilidades.js';
 import { amigoDe, juntarNomes, nomeCerto } from './nomes.js';
+import { EM2_SAIDA, em2Html, porNome, semMarca } from './texto.js';
+export { em2Html, semMarca };
 
 
 
@@ -473,18 +475,8 @@ export async function em2EnviarEmails() {
 }
 let em2Enviando = null;
 const desmarcar = para => ['crm', 'csv', 'manual'].forEach(s => S.em2Contacts[s].forEach(c => { if((c.email || '').trim().toLowerCase() === para.toLowerCase()) c.checked = false; }));
-const EM2_SAIDA = 'Se preferir não receber mais meus e-mails, é só responder SAIR.';
 export function em2Parar() { if(em2Enviando) em2Enviando.parar = true; }
-const IMG = '<img src="cid:foto@crm" alt="Foto" width="600" style="display:block;width:100%;max-width:600px;height:auto;margin:0 0 20px">';
-// {foto} no texto diz onde a foto entra (so a primeira vale); sem a marca, a foto abre o e-mail. A marca nunca sai escrita
-const MARCA = /\s*\{foto\}\s*/;
 const assuntoDe = (t, c) => em2ApplyVars(t.replaceAll('{foto}', ' '), c).replace(/\s+/g, ' ').trim();   // foto nao cabe no assunto
-export const semMarca = t => t.split(MARCA).filter(Boolean).join('\n\n');
-const emHtml = t => esc(t).replace(/\bhttps?:\/\/[^\s<]+|\bwww\.[^\s<]+/g, u => `<a href="${u.startsWith('www.') ? 'https://' + u : u}">${u}</a>`).replace(/\r?\n/g, '<br>');
-export const em2Html = (texto, comFoto) => {
-  const m = comFoto && MARCA.exec(texto), antes = m ? texto.slice(0, m.index) : '', depois = m ? texto.slice(m.index + m[0].length) : texto;
-  return '<div style="font:16px/1.6 Arial,sans-serif;color:#2b2b2b;background:#ffffff;max-width:600px">' + (antes ? emHtml(semMarca(antes)) + '<br><br>' : '') + (comFoto ? IMG : '') + emHtml(semMarca(depois)) + '</div>';
-};
 
 // Compatibilidade com código antigo
 export function renderDests() { em2SyncCRM(); em2RenderList('crm'); }
