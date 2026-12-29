@@ -24,7 +24,8 @@ export function lerCalendario(texto, { antes = 0 } = {}) {
     const falta = !nome ? 'falta o nome' : nome.length > 80 ? 'nome com mais de 80 letras' : !base || !fim || !inicio || (dia && !data(dia)) ? 'data que não entendi (use 2027-03-28)' : fim < inicio || diasEntre(inicio, fim) > JANELA ? 'o último dia precisa ser de 0 a 30 dias depois do primeiro' : !assunto ? 'falta o assunto' : assunto.length > 200 ? 'assunto com mais de 200 letras' : !corpo ? 'falta o texto' : corpo.length > 8000 ? 'texto com mais de 8.000 letras' : marcaErradaCampanha(assunto, corpo) ? 'tem uma marca entre chaves que o CRM não conhece' : '';
     if (falta) { erros.push(`${quem}: ${falta}.`); return; }
     const p = pega(o, 'publico', 'quem_recebe', 'para'), pub = p && typeof p === 'object' && !Array.isArray(p) ? p : o;
-    if (Array.isArray(p) || (typeof p === 'string' && p && !/^todos?$|^todas( as pessoas)?$/.test(simples(p).trim()))) { erros.push(`${quem}: não entendi quem recebe.`); return; }   // mandar a todos por engano seria pior
+    const objeto = pub === p, chaves = objeto ? Object.keys(p).map(simples) : [], valores = ['mercado', 'origem', 'situacao', 'status'].map(k => pega(pub, k));
+    if (Array.isArray(p) || (p !== '' && !objeto && (typeof p !== 'string' || !/^todos?$|^todas( as pessoas)?$/.test(simples(p).trim()))) || (objeto && (!chaves.length || chaves.some(k => !['mercado', 'origem', 'situacao', 'status'].includes(k)))) || valores.some(v => typeof v !== 'string') || (objeto && !valores.some(v => v.trim()))) { erros.push(`${quem}: não entendi quem recebe.`); return; }   // mandar a todos por engano seria pior
     const codigo = String(pega(o, 'codigo', 'id') || `${base}-${simples(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`).slice(0, 80);
     if (vistos.has(codigo)) { erros.push(`${quem}: repetida no arquivo.`); return; } vistos.add(codigo);
     const de = (...k) => String(pega(pub, ...k)).trim() || null;
@@ -35,12 +36,14 @@ export function lerCalendario(texto, { antes = 0 } = {}) {
 
 // quantas pessoas cada campanha alcanca, dia a dia, com o limite e os 5 dias entre um e-mail e outro. E conta de papel: supoe que so as campanhas usam o limite. -> Map(id -> pessoas)
 export function prever(campanhas, porDia, hoje) {
-  const cs = campanhas.filter(c => c.fim >= hoje && c.pessoas > 0).sort((a, b) => a.fim.localeCompare(b.fim) || a.inicio.localeCompare(b.inicio)), total = Math.max(0, ...cs.map(c => c.pessoas)), ultimo = new Int32Array(total).fill(-99), feito = new Map(cs.map(c => [c.id, c.enviados || 0])), prox = new Map(cs.map(c => [c.id, c.enviados || 0]));
+  const cs = campanhas.filter(c => c.fim >= hoje && c.pessoas > 0).sort((a, b) => a.fim.localeCompare(b.fim) || a.inicio.localeCompare(b.inicio)), feito = new Map(cs.map(c => [c.id, c.enviados || 0]));
   if (!cs.length || porDia <= 0) return feito;
-  const comeco = cs.reduce((m, c) => c.inicio < m ? c.inicio : m, cs[0].inicio), d0 = comeco > hoje ? comeco : hoje, n = diasEntre(d0, cs[cs.length - 1].fim);
+  const comeco = cs.reduce((m, c) => c.inicio < m ? c.inicio : m, cs[0].inicio), d0 = comeco > hoje ? comeco : hoje, n = diasEntre(d0, cs[cs.length - 1].fim), total = Math.max(...campanhas.map(c => Math.max(c.pessoas, c.enviados || 0))), ultimo = new Int32Array(total).fill(-99);
+  for (const c of campanhas) { const d = diasEntre(d0, c.fim < hoje ? c.fim : hoje); for (let i = 0; i < (c.enviados || 0); i++) ultimo[i] = Math.max(ultimo[i], d); }   // quem ja recebeu ainda espera os 5 dias. O dia certo nao vem: conta do mais tarde possivel
+  const tem = new Map(cs.map(c => [c.id, new Uint8Array(total).fill(1, 0, c.enviados || 0)]));
   for (let d = 0; d <= n; d++) {
     const dia = maisDias(d0, d); let resta = porDia;
-    for (const c of cs) { if (dia < c.inicio || dia > c.fim) continue; let i = prox.get(c.id); while (resta > 0 && i < c.pessoas && d - ultimo[i] >= INTERVALO) { ultimo[i++] = d; resta--; feito.set(c.id, feito.get(c.id) + 1); } prox.set(c.id, i); }
+    for (const c of cs) { if (dia < c.inicio || dia > c.fim) continue; const t = tem.get(c.id); for (let i = 0; i < c.pessoas && resta > 0; i++) if (!t[i] && d - ultimo[i] >= INTERVALO) { t[i] = 1; ultimo[i] = d; resta--; feito.set(c.id, feito.get(c.id) + 1); } }
   }
   return feito;
 }

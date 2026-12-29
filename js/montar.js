@@ -13,5 +13,5 @@ const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 export function montarCampanha({ assunto, corpo, foto }, nomeDaFicha, sair) {
   const nome = nomeCerto(nomeDaFicha), por = t => porTrato(porNome(porAmigo(t, nome), nome), nome), texto = por(corpo).trim() + '\n\n' + EM2_SAIDA;
   const html = em2Html(texto, foto || null), fim = html.lastIndexOf('</div>');
-  return { assunto: por(assunto).replace(/\s+/g, ' ').trim(), texto: semMarca(texto) + `\nOu toque aqui para sair: ${sair}`, html: html.slice(0, fim) + `<br><a href="${esc(sair)}" style="color:#5c5c5c">Não quero mais receber</a>` + html.slice(fim) };
+  return { assunto: por(assunto).replace(/\s+/g, ' ').trim(), texto: semMarca(texto) + `\nOu toque aqui para sair: ${sair}`, html: html.slice(0, fim) + `<br><a href="${esc(sair)}" style="color:#5c5c5c;text-decoration:underline">Não quero mais receber</a>` + html.slice(fim) };
 }

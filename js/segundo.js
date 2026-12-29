@@ -50,7 +50,7 @@ const mudou = () => { if (!campo('seg-corpo')) return false; const t = tela(), g
 function desenhar(numeros = '') {
   const g = guardado(), on = !!cfg?.ligado;
   campo('em2-segundo').innerHTML = `<div class="em2-box-title">🔁 Segundo e-mail automático <span class="seg-estado${on ? ' on' : ''}" id="seg-estado">${on ? 'LIGADO' : 'DESLIGADO'}</span></div>
-    <div class="reat-sub">${on ? `Vale para os e-mails em massa que saíram a partir de ${dia(cfg.desde)}. Sai sozinho em dias úteis, das 9h às 18h, no máximo 30 por dia, dentro do limite de 100.` : 'Quem não responder ao seu e-mail recebe este outro depois do prazo. Nada sai enquanto estiver desligado.'}</div>
+    <div class="reat-sub">${on ? `Vale para os e-mails em massa que saíram a partir de ${dia(cfg.desde)}. Sai sozinho em dias úteis, das 9h às 18h, no máximo 30 por dia, dentro do limite do dia.` : 'Quem não responder ao seu e-mail recebe este outro depois do prazo. Nada sai enquanto estiver desligado.'}</div>
     ${numeros ? `<div class="reat-sub">${numeros}</div>` : ''}
     <div class="em2-linha seg-prazo"><label class="em2-rot" for="seg-dias">Quantos dias esperar pela resposta</label><input class="fi" id="seg-dias" type="number" inputmode="numeric" min="2" max="60" placeholder="?" value="${esc(g.dias)}"></div>
     <label class="em2-rot" for="seg-assunto">Assunto</label><input class="fi" id="seg-assunto" maxlength="200" value="${esc(g.assunto)}" oninput="segPrevia()">

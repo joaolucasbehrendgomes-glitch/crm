@@ -444,7 +444,7 @@ export async function em2EnviarEmails() {
   if(!selecionados.length) { em2Enviando = null; showToast('Escolha ao menos uma pessoa em "Adicionar leads".', 'error'); return; }
   em2Enviando.todos = selecionados.map(mail);
   const de = s => selecionados.filter(c => c.src === s).length, partes = [[de('crm'), 'do CRM'], [de('csv'), 'do arquivo'], [de('manual'), 'digitados']].filter(([n]) => n).map(([n, x]) => `${n} ${x}`).join(', ');
-  if(!confirm(`Enviar agora ${selecionados.length} e-mail(s) (${partes}) pelo seu Gmail, um por um? Cada pessoa recebe só o dela.${selecionados.length > 100 ? ' Saem até 100 por dia. Amanhã, envie o mesmo e-mail de novo: quem já recebeu não recebe outra vez.' : ''}`)) { em2Enviando = null; return; }
+  if(!confirm(`Enviar agora ${selecionados.length} e-mail(s) (${partes}) pelo seu Gmail, um por um? Cada pessoa recebe só o dela.${selecionados.length > 200 ? ' Se chegar ao limite do dia, para sozinho. Amanhã, envie o mesmo e-mail de novo: quem já recebeu não recebe outra vez.' : ''}`)) { em2Enviando = null; return; }
   const bt = document.getElementById('em2-enviar'), st = document.getElementById('em2-andamento'), rotulo = bt.textContent;
   const segurar = e => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', segurar); const apagarTela = telaAcesa();
   bt.disabled = true; let ok = 0, repetidos = 0, tirados = 0, fim = ''; const naoFoi = [], duvidas = [];
