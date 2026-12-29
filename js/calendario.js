@@ -10,6 +10,7 @@ const data = v => { const t = String(v ?? '').trim(), m = /^(\d{4})-(\d{2})-(\d{
 const pega = (o, ...ks) => { const m = Object.fromEntries(Object.entries(o).map(([k, v]) => [simples(k).replace(/[\s-]/g, '_'), v])); for (const k of ks) if (m[k] !== undefined && m[k] !== null && m[k] !== '') return m[k]; return ''; };
 const linha = v => Array.isArray(v) ? v.join('\n\n') : String(v);        // texto em lista de paragrafos tambem vale
 
+const CAMPOS = 'codigo id nome titulo campanha data dia inicio data_inicio fim data_fim tipo assunto texto corpo mensagem foto imagem publico quem_recebe para mercado origem situacao status'.split(' ');   // campo de fora = recusado: podia ser um filtro, e filtro ignorado vira "todos"
 // antes: quantos dias um feriado comeca antes, quando o arquivo nao diz. -> { itens, erros }. Item com erro fica fora e e dito; nada e adivinhado
 export function lerCalendario(texto, { antes = 0 } = {}) {
   let j; try { j = JSON.parse(String(texto).replace(/^\uFEFF/, '')); } catch (e) { return { itens: [], erros: ['Este arquivo não é um JSON válido.'] }; }
@@ -24,8 +25,8 @@ export function lerCalendario(texto, { antes = 0 } = {}) {
     const falta = !nome ? 'falta o nome' : nome.length > 80 ? 'nome com mais de 80 letras' : !base || !fim || !inicio || (dia && !data(dia)) ? 'data que não entendi (use 2027-03-28)' : fim < inicio || diasEntre(inicio, fim) > JANELA ? 'o último dia precisa ser de 0 a 30 dias depois do primeiro' : !assunto ? 'falta o assunto' : assunto.length > 200 ? 'assunto com mais de 200 letras' : !corpo ? 'falta o texto' : corpo.length > 8000 ? 'texto com mais de 8.000 letras' : marcaErradaCampanha(assunto, corpo) ? 'tem uma marca entre chaves que o CRM não conhece' : '';
     if (falta) { erros.push(`${quem}: ${falta}.`); return; }
     const p = pega(o, 'publico', 'quem_recebe', 'para'), pub = p && typeof p === 'object' && !Array.isArray(p) ? p : o;
-    const campos = Object.keys(o).map(k => simples(k).replace(/[\s-]/g, '_')), estranho = campos.find(k => /publico|destinat|segment|filtr|etiquet|cidade|quem|^para/.test(k) && !['publico', 'quem_recebe', 'para'].includes(k));
-    if (estranho || (p === '' && campos.some(k => ['publico', 'quem_recebe', 'para'].includes(k)))) { erros.push(`${quem}: não entendi quem recebe${estranho ? ` (campo "${estranho.slice(0, 40)}")` : ''}.`); return; }
+    const campos = Object.keys(o).map(k => simples(k).replace(/[\s-]/g, '_')), estranho = campos.find(k => !CAMPOS.includes(k));
+    if (estranho || (p === '' && campos.some(k => ['publico', 'quem_recebe', 'para'].includes(k)))) { erros.push(`${quem}: ${estranho ? `tem um campo que o CRM não conhece ("${estranho.slice(0, 40)}")` : 'não entendi quem recebe'}.`); return; }
     const objeto = pub === p, chaves = objeto ? Object.keys(p).map(simples) : [], valores = ['mercado', 'origem', 'situacao', 'status'].map(k => pega(pub, k));
     if (Array.isArray(p) || (p !== '' && !objeto && (typeof p !== 'string' || !/^todos?$|^todas( as pessoas)?$/.test(simples(p).trim()))) || (objeto && (!chaves.length || chaves.some(k => !['mercado', 'origem', 'situacao', 'status'].includes(k)))) || valores.some(v => typeof v !== 'string') || (objeto && !valores.some(v => v.trim()))) { erros.push(`${quem}: não entendi quem recebe.`); return; }   // mandar a todos por engano seria pior
     const codigo = String(pega(o, 'codigo', 'id') || `${base}-${simples(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`).slice(0, 80);
