@@ -16,7 +16,8 @@ test('fotos subindo: a ficha fica travada, nada se perde e nada fecha', async ({
 test('aba aberta ha tempo: grava so o que mudou, e junta as fotos dos dois aparelhos', async ({ page }) => {
   const im = imo('A', { fotos: ['p/1.jpg', 'p/2.jpg'] }), t = { imoveis: [im], clientes: [cli('c1', 'Bruna Teste', { user_id: 'outro-corretor', obs: 'x' })] }; const r = await abrir(page, t, 'imoveis'); Object.assign(im, { situacao: 'Vendido', fotos: ['p/2.jpg', 'p/3.jpg'] });
   await page.evaluate(() => openImovelModal('A')); await page.locator('#im-obs').fill('nova'); await page.locator('#im-salvar').click(); await expect.poll(() => gravou(r, 'imoveis')).toEqual([{ obs: 'nova' }]); await expect(page.locator('#imovel-modal-overlay')).not.toHaveClass(/open/);
-  await page.evaluate(() => openImovelModal('A')); await page.locator('#im-fotos-campo').setInputFiles([arq('n.png')]); await expect(page.locator('.foto-item')).toHaveCount(3); await page.locator('#im-salvar').click(); await expect.poll(() => gravou(r, 'imoveis')[1]).toEqual({ fotos: ['p/2.jpg', expect.stringContaining(EU + '/A/'), 'p/3.jpg'] });
+  im.fotos = ['p/3.jpg', 'p/4.jpg'];   // o outro aparelho tirou a 2 e pos a 4
+  await page.evaluate(() => openImovelModal('A')); await page.locator('#im-fotos-campo').setInputFiles([arq('n.png')]); await expect(page.locator('.foto-item')).toHaveCount(3); await page.locator('#im-salvar').click(); await expect.poll(() => gravou(r, 'imoveis')[1]).toEqual({ fotos: ['p/3.jpg', expect.stringContaining(EU + '/A/'), 'p/4.jpg'] });
   await page.evaluate(() => openModal('c1')); await page.locator('#f-obs').fill('y'); await page.evaluate(() => saveClient()); expect(gravou(r, 'clientes')).toEqual([{ obs: 'y' }]); expect(await page.evaluate(() => DB[0].userId)).toBe('outro-corretor'); await expect(page.locator('#toast')).toContainText('Atualizado');
 });
 test('editar o que ja foi apagado em outro aparelho avisa, e a ficha continua aberta', async ({ page }) => {
@@ -40,7 +41,7 @@ test('lembretes: leitura que falhou se recupera ao abrir o painel', async ({ pag
 test('layouts A e B: o botao abre a ficha com lembretes, e o layout escolhido volta', async ({ page }) => {
   await abrir(page, {}, 'clientes'); for (const l of ['a', 'b']) {
     await page.evaluate(x => setLayout(x), l); await page.locator(`#vc-${l} [aria-label="Abrir a ficha e os lembretes"]`).first().click(); await expect(page.locator('#lem-texto-c1')).toBeVisible(); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(await page.evaluate(() => localStorage.getItem('crm_layout'))).toBe(l);
-    await page.evaluate(() => goTo('clientes')); await expect(page.locator('#vc-' + l)).toBeVisible(); await expect(page.locator('#vc-c')).toBeHidden(); }
+    await page.getByRole('button', { name: 'Voltar para a lista' }).click(); await expect(page.locator('#vc-' + l)).toBeVisible(); await expect(page.locator('#vc-c')).toBeHidden(); }
 });
 test('telefone com (0) e do Paraguai com 0 contam como o mesmo', async ({ page }) => {
   await abrir(page, { clientes: [cli('c1', 'A', { telefone: '+55 (0)48 99999-1234' }), cli('c2', 'B', { telefone: '+595 (0)981 123456' })] });
@@ -53,4 +54,21 @@ test('recusada que escreve de novo aparece marcada', async ({ page }) => {
 test('imoveis abertos logo no inicio ja trazem o proprietario', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pwa_dismissed', '1')); await preparar(page, { tabelas: { clientes: [cli('c1', 'Bruna')], imoveis: [imo('A')], imovel_proprietarios: [{ imovel_id: 'A', nome: 'Dono Teste', telefone: '48999990000' }] } }); await page.route('**/rest/v1/imovel_proprietarios*', async x => { await new Promise(s => setTimeout(s, 700)); return x.fallback(); });
   await page.goto('/index.html'); await expect.poll(() => page.evaluate(() => DB.length)).toBe(1); await page.evaluate(() => goTo('imoveis')); await expect(page.locator('.im-prop')).toContainText('Dono Teste');
+});
+test('internet pendurada: depois do prazo destrava com tudo digitado, e salvar de novo nao duplica nem reenvia foto', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-29T12:00:00Z') }); const ids = { clientes: [], imoveis: [] }; let pendura = true; const r = await abrir(page, {}, 'imoveis');
+  for (const t of ['clientes', 'imoveis']) await page.route(`**/rest/v1/${t}*`, x => { if (x.request().method() !== 'POST') return x.fallback(); ids[t].push([].concat(x.request().postDataJSON())[0]); return pendura ? undefined : x.fallback(); });
+  await page.evaluate(() => openImovelModal()); await page.locator('#im-nome').fill('Casa'); await page.locator('#im-fotos-campo').setInputFiles([arq('1.png')]); await expect(page.locator('.foto-item')).toHaveCount(1); await page.locator('#im-salvar').click(); await expect.poll(() => ids.imoveis.length).toBe(1); await page.clock.runFor(31000);
+  await expect(page.locator('#toast')).toContainText('não respondeu'); await expect(page.locator('#im-nome')).toHaveValue('Casa'); await expect(page.locator('#im-salvar')).toBeEnabled(); pendura = false; await page.locator('#im-salvar').click(); await expect(page.locator('#imovel-modal-overlay')).not.toHaveClass(/open/);
+  expect(ids.imoveis[1].id).toBe(ids.imoveis[0].id); expect(ids.imoveis[1].fotos).toEqual(ids.imoveis[0].fotos); expect(r.escritas.filter(e => e.tabela === 'storage').map(e => e.metodo)).toEqual(['POST']);
+  pendura = true; await page.evaluate(() => { openModal(); document.getElementById('f-nome').value = 'Novo'; document.getElementById('f-nome').focus(); saveClient(); }); await expect.poll(() => ids.clientes.length).toBe(1); await page.clock.runFor(31000); await expect(page.locator('#f-nome')).toBeFocused();
+  pendura = false; await page.evaluate(() => saveClient()); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(ids.clientes[1].id).toBe(ids.clientes[0].id); expect(await page.evaluate(() => [DB.length, IMOVEIS.length])).toEqual([2, 1]);
+});
+test('lembrete criado durante uma releitura aparece uma vez so', async ({ page }) => {
+  const t = { lembretes: [] }; let solta; const espera = new Promise(s => { solta = s; }); await abrir(page, t); await page.route('**/rest/v1/lembretes*', async x => { if (x.request().method() !== 'POST') return x.fallback(); t.lembretes.push({ ...[].concat(x.request().postDataJSON())[0], feito_em: null }); await espera; return x.fallback(); });
+  await page.evaluate(() => abrirFicha('c1')); await page.locator('#lem-quando-c1').fill('2030-06-01T10:00'); await page.locator('#lem-salvar-c1').click(); await expect.poll(() => t.lembretes.length).toBe(1); await page.evaluate(async () => (await import('./js/lembretes.js')).carregarLembretes()); await expect(page.locator('#lembretes-c1 .lem-item')).toHaveCount(1); solta(); await expect(page.locator('#toast')).toContainText('Lembrete para'); await expect(page.locator('#lembretes-c1 .lem-item')).toHaveCount(1);
+});
+test('ligar a conversa demora: a proxima ficha ja abre livre', async ({ page }) => {
+  await abrir(page, { conversas: [{ id: 'v1', user_id: EU, canal: 'whatsapp', contato_nome: 'Bru', mercado: 'Brasil', created_at: '2026-12-01T10:00:00Z', ultima_mensagem_em: '2026-12-01T10:00:00Z' }] }, 'conversas'); await page.route('**/rpc/vincular_cliente', () => {}); await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.evaluate(() => { saveClient(); }); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
+  await page.evaluate(() => openModal()); await page.locator('#f-nome').click({ timeout: 3000 }); await page.keyboard.press('Escape'); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
 });

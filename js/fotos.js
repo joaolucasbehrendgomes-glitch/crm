@@ -3,6 +3,7 @@ import { S } from './estado.js';
 import { esc, showToast } from './utilidades.js';
 import { pastaFotos } from './tabelas.js';
 import { reduzirFoto } from './envio.js';
+import { comPrazo } from './ficha.js';
 
 const MAXIMO = 20, VALE = 3600, el = id => document.getElementById(id);
 const enderecos = new Map();   // caminho -> { url, ate }
@@ -58,13 +59,15 @@ export async function subirFotos(imovelId, dono, conta) {
     if (f.caminho) { caminhos.push(f.caminho); continue; }
     conta(novas.length + 1, total);
     const c = `${dono}/${imovelId}/${crypto.randomUUID()}.jpg`;
-    const { error } = await pastaFotos().upload(c, f.blob, { contentType: 'image/jpeg' });
-    if (error) { console.error('foto:', error.message); await apagarFotos(novas); throw new Error('foto'); }
+    const { error } = await comPrazo(pastaFotos().upload(c, f.blob, { contentType: 'image/jpeg' }), 60);
+    if (error) { console.error('foto:', error.message); apagarFotos(novas); throw new Error('foto'); }
     novas.push(c); caminhos.push(c);
   }
   return { caminhos, novas };
 }
 export async function apagarFotos(caminhos) { if (!caminhos.length) return; const { error } = await pastaFotos().remove(caminhos); if (error) console.error('apagar fotos:', error.message); }
+// nao se sabe se o imovel salvou: as que subiram ficam, para o proximo Salvar nao mandar outra vez
+export function manterFotos(caminhos) { soltar(); naTela = caminhos.map(caminho => ({ caminho })); desenhar(); }
 export const fotosTiradas = () => [...tiradas];
 
 // ---- ver grande ----

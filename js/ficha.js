@@ -10,7 +10,18 @@ const lerFicha = id => JSON.stringify([
 ]);
 
 // enquanto salva, a ficha nao aceita toque, tecla nem fechar: o que se mexesse ali se perderia
-export function travarFicha(id, trava) { el(id).toggleAttribute('data-salvando', trava); [...el(id).children].forEach(f => { f.inert = trava; }); }
+let focoTravado = null;
+export function travarFicha(id, trava) {
+  if(trava) focoTravado = el(id).contains(document.activeElement) ? document.activeElement : null;
+  el(id).toggleAttribute('data-salvando', trava); [...el(id).children].forEach(f => { f.inert = trava; });
+  if(!trava && focoTravado) { if(el(id).classList.contains('open')) focoTravado.focus(); focoTravado = null; }
+}
+// internet pendurada: depois do prazo a ficha destrava. Salvar de novo nao duplica, porque a ficha guarda o mesmo id
+export const SEM_RESPOSTA = 'A internet não respondeu. Toque em Salvar de novo';
+export function comPrazo(pedido, seg = 30) {
+  let t; const fim = new Promise(r => { t = setTimeout(() => r({ data: null, error: { message: SEM_RESPOSTA, prazo: true } }), seg * 1000); });
+  return Promise.race([pedido, fim]).finally(() => clearTimeout(t));
+}
 
 export function guardarFicha(id) { abertas[id] = lerFicha(id); }
 

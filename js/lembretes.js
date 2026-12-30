@@ -70,7 +70,7 @@ export async function salvarLembrete(clienteId) {
   const { data, error } = id ? await tabelaLembretes().update(dados).eq('id', id).select('id') : await tabelaLembretes().insert({ id: crypto.randomUUID(), user_id: S.currentUser.id, cliente_id: clienteId, ...dados }).select('id');
   b.disabled = false;
   if (error || !data?.length) { console.error('salvarLembrete:', error?.message || 'nada mudou'); showToast('❌ Não consegui guardar o lembrete. Tente de novo.', 'error', 5000); return; }
-  if (id) S.LEMBRETES = S.LEMBRETES.map(l => l.id === id ? { ...l, ...dados, na_agenda_em: null } : l); else S.LEMBRETES.push({ id: data[0].id, user_id: S.currentUser.id, cliente_id: clienteId, ...dados, feito_em: null, na_agenda_em: null });
+  if (id) S.LEMBRETES = S.LEMBRETES.map(l => l.id === id ? { ...l, ...dados, na_agenda_em: null } : l); else S.LEMBRETES = [...S.LEMBRETES.filter(l => l.id !== data[0].id), { id: data[0].id, user_id: S.currentUser.id, cliente_id: clienteId, ...dados, feito_em: null, na_agenda_em: null }];   // uma releitura pode ja ter trazido este
   limparForm(clienteId); redesenhar(clienteId); showToast(`Lembrete para ${dataHoraBR(dados.quando)} ✅`, 'success');
 }
 Object.assign(window, { salvarLembrete });

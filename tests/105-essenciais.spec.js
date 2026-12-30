@@ -104,7 +104,7 @@ test('vendido: filtro, selo, e nao entra nos compativeis', async ({ page }) => {
 test('perfil: grava, mostra e volta igual ao editar', async ({ page }) => {
   const r = await abrir(page); await page.evaluate(() => openModal('c1')); await page.locator('#g-procura [data-v="Casa"]').click(); await page.locator('#f-pvmin').fill('2 milhões'); await page.locator('#f-pvmax').fill('800 mil'); await page.locator('#f-pdmin').fill('3'); await page.locator('#f-pregiao').fill('Centro, Praia Teste'); await page.evaluate(() => saveClient());
   expect(gravou(r, 'clientes')[0]).toMatchObject({ procura_tipos: ['Casa'], procura_valor_min: 800000, procura_valor_max: 2000000, procura_dorms_min: 3, procura_regiao: 'Centro, Praia Teste' }); await expect(page.locator('#procura-c1')).toContainText('R$ 800.000 a R$ 2.000.000'); await expect(page.locator('#procura-c1')).toContainText('a partir de 3');
-  await page.evaluate(() => { openModal('c1'); return saveClient(); }); expect(gravou(r, 'clientes')[1]).toEqual({ nome: 'Bruna Teste' }); await expect(page.locator('#procura-c1')).toContainText('a partir de 3');
+  await page.evaluate(() => { openModal('c1'); return saveClient(); }); expect(gravou(r, 'clientes')[1]).toEqual({ id: 'c1' }); await expect(page.locator('#procura-c1')).toContainText('a partir de 3');
   await page.evaluate(() => openModal('c1')); await page.locator('#f-pdmax').fill('x'); await page.evaluate(() => saveClient()); await expect(page.locator('#toast')).toContainText('só o número'); expect(gravou(r, 'clientes')).toHaveLength(2);
 });
 test('compativeis usam o perfil; sem perfil vale a regra antiga', async ({ page }) => {

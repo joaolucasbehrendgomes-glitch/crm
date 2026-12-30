@@ -46,7 +46,7 @@ test('lead novo: o canal do Paraguai marca Paraguai; canal neutro segue a chave;
 test('editar guarda o mercado e a origem que o agente gravou, mesmo fora da lista', async ({ page }) => {
   const t = base(); t.clientes[2].origem = 'joaolucas-paraguay.pages.dev'; const r = await abrir(page, t);
   await page.evaluate(() => { openModal('p1'); }); await expect(page.locator('#f-origem')).toHaveValue('joaolucas-paraguay.pages.dev'); await page.evaluate(() => saveClient());
-  await expect.poll(() => r.escritas.filter(e => e.tabela === 'clientes').map(e => Object.keys(e.corpo))).toEqual([['nome']]);   // so vai o que mudou: mercado e origem ficam como estavam
+  await expect.poll(() => r.escritas.filter(e => e.tabela === 'clientes').map(e => Object.keys(e.corpo))).toEqual([['id']]);   // so vai o que mudou: mercado e origem ficam como estavam
   expect(await page.evaluate(() => { const c = DB.find(x => x.id === 'p1'); return [c.mercado, c.origem]; })).toEqual(['Paraguai', 'joaolucas-paraguay.pages.dev']);
   await page.evaluate(() => openModal()); await expect(page.locator('#f-origem')).toHaveValue(''); await expect(page.locator('#f-origem [data-extra]')).toHaveCount(0);
 });

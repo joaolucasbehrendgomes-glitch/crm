@@ -7,7 +7,7 @@ import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
 import { renderDests } from './email.js';
 import { loadImoveis, renderMatches } from './imoveis.js';
 import { HIST_TYPES, renderInteractions, renderNotes } from './atendimento.js';
-import { esquecerPergunta, guardarFicha, travarFicha } from './ficha.js';
+import { comPrazo, esquecerPergunta, guardarFicha, travarFicha } from './ficha.js';
 import { tabelaClientes, tabelaVisitas } from './tabelas.js';
 import { renderImoveis } from './imoveis.js';
 import { renderReativacao } from './reativacao.js';
@@ -91,11 +91,11 @@ export const toSB = c => ({
 export const sbSaveClient = async (c, antes) => {
   let r;
   if(antes) {
-    const muda = soMudou(toSB(antes), toSB(c));   // nada mudou: grava o nome, para contar como ficha atualizada hoje
-    r = await tabelaClientes().update(Object.keys(muda).length ? muda : { nome: c.nome }).eq('id', c.id).select('*');
+    const muda = soMudou(toSB(antes), toSB(c));   // nada mudou: regrava o id, para contar como ficha atualizada hoje
+    r = await comPrazo(tabelaClientes().update(Object.keys(muda).length ? muda : { id: c.id }).eq('id', c.id).select('*'));
     if(!r.error && !r.data?.length) return { message: 'este cliente já não existe. Veja na Lixeira' };
     if(!r.error && r.data[0].id === c.id) Object.assign(c, fromSB(r.data[0]));
-  } else r = await tabelaClientes().upsert(toSB(c), { onConflict: 'id' });
+  } else r = await comPrazo(tabelaClientes().upsert(toSB(c), { onConflict: 'id' }));
   const { error } = r;
   if(error) { console.error('sbSaveClient:', error.message); S.sbOnline=false; if(typeof atualizarIndicador==='function') atualizarIndicador(); return error; }
   S.sbOnline=true; if(typeof atualizarIndicador==='function') atualizarIndicador();
@@ -417,6 +417,7 @@ export function selectClient(id){
             <span class="dbadge ${bPr(pr)}">${pr}</span>
           </div>
           <div class="detail-btns">
+            ${S.layoutAntes&&window.innerWidth>700?`<button class="dbt" onclick="goTo('clientes')">← Voltar para a lista</button>`:''}
             ${wl?`<a href="${wl}" target="_blank" class="dbt dbt-wa">💬 WhatsApp</a>`:''}
             ${c.email?`<button class="dbt" style="color:var(--blue);border-color:#1e3a5f" onclick="em2Para('${c.id}')">✉️ Enviar e-mail</button>`:''}
             <button class="dbt" onclick="openModal('${c.id}')">✏️ Editar</button>
@@ -531,7 +532,7 @@ export function clearFilters(){['fa-status','fa-classif','fa-prio'].forEach(i=>{
 // origem gravada por um agente pode nao estar na lista: entra como opcao, para nao se perder ao salvar
 function porOrigemNoCampo(o){const s=document.getElementById('f-origem');s.querySelectorAll('[data-extra]').forEach(x=>x.remove());s.value=o;if(o&&s.value!==o){const x=new Option(o,o);x.dataset.extra='1';s.add(x);s.value=o;}}
 export function openModal(id){
-  S.editId=id||null; S.conversaPendente=null; document.getElementById('f-repetido').hidden=true;
+  S.editId=id||null; S.idClienteNovo=crypto.randomUUID(); S.conversaPendente=null; document.getElementById('f-repetido').hidden=true;
   document.getElementById('modal-title').textContent=id?'Editar Cliente':'Novo Cliente';
   ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs','f-pvmin','f-pvmax','f-pdmin','f-pdmax','f-pregiao'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   ['f-origem','f-status','f-pot','f-momento','f-motivo','f-objecao','f-decisor'].forEach(i=>document.getElementById(i).value='');
@@ -597,23 +598,24 @@ export async function saveClient(mesmoRepetido){
   if(!S.editId&&mesmoRepetido!==true&&perguntarRepetido()) return;
   S.salvandoCliente=true;
   travarFicha('modal-overlay',true);
-  try { await gravarFicha(procura); } finally { S.salvandoCliente=false; travarFicha('modal-overlay',false); }
+  let depois;
+  try { depois=await gravarFicha(procura); } finally { S.salvandoCliente=false; travarFicha('modal-overlay',false); }
+  if(depois) await depois();
 }
 async function gravarFicha(procura){
   const conversa=S.conversaPendente,antes=S.editId?S.antesCliente:null;
   let nome=document.getElementById('f-nome').value.trim();
   if(!nome) nome = 'Lead sem nome';
   const now=new Date().toISOString();
-  const data={id:S.editId||crypto.randomUUID(),userId:antes?.userId||S.currentUser?.id||null,data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),...procura,lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
+  const data={id:S.editId||S.idClienteNovo,userId:antes?.userId||S.currentUser?.id||null,data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),...procura,lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
   const saveErr=await sbSaveClient(data,antes);
   if(saveErr){ showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
   S.DB=S.DB.some(c=>c.id===data.id)?S.DB.map(c=>c.id===data.id?data:c):[...S.DB,data];
   closeModal();renderAll();renderDash();renderDests();renderCliSel();
   if(S.curLayout==='c') selectClient(data.id);
-  if(conversa){
+  if(conversa) return async()=>{   // ja com a ficha destravada
     if(!await juntarConversa(conversa,data.id)) showToast('Cliente salvo, mas a conversa não foi junta. Em Conversas, use "Juntar a um cliente".','error',7000);
-    return;
-  }
+  };
   showToast((antes?'Atualizado!':'Cliente salvo!')+(noMercado(data)?'':` Está em ${data.mercado}: mude a chave do topo para ver.`),'success');
 }
 

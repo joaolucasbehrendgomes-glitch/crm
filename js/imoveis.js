@@ -3,10 +3,10 @@ import { doMercado, mercadoDe, mercadoPadrao } from './mercado.js';
 import { S } from './estado.js';
 
 import { soMudou, avClr, buildWA, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
-import { travarFicha, esquecerPergunta, guardarFicha } from './ficha.js';
+import { travarFicha, comPrazo, esquecerPergunta, guardarFicha } from './ficha.js';
 import { tabelaImoveis, tabelaProprietarios } from './tabelas.js';
 import { cabeNoValor, combinaTipo } from './perfil.js';
-import { abrirFotos, apagarFotos, fotosTiradas, lendoFotos, pintarFotos, subirFotos } from './fotos.js';
+import { abrirFotos, apagarFotos, fotosTiradas, manterFotos, lendoFotos, pintarFotos, subirFotos } from './fotos.js';
 
 
 
@@ -207,13 +207,13 @@ const imParaSB = im => ({
 // antes = como estava ao abrir a ficha: grava so o que mudou. Devolve o erro, ou null; a linha como ficou vai em im.
 export const sbSaveImovel = async (im, antes) => {
   if(!antes) {
-    const { error } = await tabelaImoveis().upsert(imParaSB(im), { onConflict: 'id' });
+    const { error } = await comPrazo(tabelaImoveis().upsert(imParaSB(im), { onConflict: 'id' }));
     if(error) { console.error('sbSaveImovel:', error.message); return error; }
     return null;
   }
   const muda = soMudou(imParaSB(antes), imParaSB(im));
   if(!Object.keys(muda).length) return null;
-  const { data, error } = await tabelaImoveis().update(muda).eq('id', im.id).select('*');
+  const { data, error } = await comPrazo(tabelaImoveis().update(muda).eq('id', im.id).select('*'));
   if(error) { console.error('sbSaveImovel:', error.message); return error; }
   if(!data?.length) return { message: 'ele já não existe. Veja na Lixeira' };
   if(data[0].id === im.id) Object.assign(im, imDeSB(data[0]));
@@ -329,7 +329,7 @@ export function renderImoveis() {
 
 export function openImovelModal(id) {
   S.fichaImovel++;
-  S.editImovelId = id||null;
+  S.editImovelId = id||null; S.idImovelNovo = crypto.randomUUID();
   document.getElementById('imovel-modal-title').textContent = id ? 'Editar Imóvel' : 'Novo Imóvel';
   const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs','im-area','im-link','im-propnome','im-proptel'];
   fields.forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
@@ -383,7 +383,7 @@ export async function saveImovel() {
 async function gravarProprietario(im, nome, telefone) {
   const antes = S.PROPRIETARIOS.get(im.id);
   if((antes?.nome||'') === nome && (antes?.telefone||'') === telefone) return true;
-  const { error } = nome || telefone ? await tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, nome: nome||null, telefone: telefone||null }, { onConflict: 'imovel_id' }) : await tabelaProprietarios().delete().eq('imovel_id', im.id);
+  const { error } = await comPrazo(nome || telefone ? tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, nome: nome||null, telefone: telefone||null }, { onConflict: 'imovel_id' }) : tabelaProprietarios().delete().eq('imovel_id', im.id));
   if(error) { console.error('proprietario:', error.message); return false; }
   if(nome || telefone) S.PROPRIETARIOS.set(im.id, { nome, telefone }); else S.PROPRIETARIOS.delete(im.id);
   return true;
@@ -391,7 +391,7 @@ async function gravarProprietario(im, nome, telefone) {
 // outro aparelho pode ter posto ou tirado fotos depois que esta ficha abriu: junta as duas mudancas
 async function juntarFotos(im, antes, tirar) {
   if(soMudou({ f: antes.fotos }, { f: im.fotos }).f === undefined) return true;
-  const { data, error } = await tabelaImoveis().select('id,fotos').eq('id', im.id);
+  const { data, error } = await comPrazo(tabelaImoveis().select('id,fotos').eq('id', im.id));
   if(error) { console.error('fotos do imovel:', error.message); return false; }
   const l = data.find(r => r.id === im.id); if(!l) return true;   // apagado: o update avisa
   const la = l.fotos||[], eram = antes.fotos||[];
@@ -412,7 +412,7 @@ async function gravarImovel(conta) {
   const imOriginal = S.editImovelId ? S.antesImovel : null;
   if(S.editImovelId && !podeEditarImovel(imOriginal)) { showToast('❌ Só quem cadastrou este imóvel pode alterá-lo','error'); return; }
   const im = {
-    id: S.editImovelId||crypto.randomUUID(),
+    id: S.editImovelId||S.idImovelNovo,
     userId: imOriginal ? (imOriginal.userId || S.currentUser?.id) : S.currentUser?.id,
     nome, tipo: document.getElementById('im-tipo').value,
     unidade: document.getElementById('im-unidade').value.trim(),
@@ -440,7 +440,7 @@ async function gravarImovel(conta) {
   catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Tente de novo.','error',5000); return; }
   if(imOriginal && !await juntarFotos(im, imOriginal, tirar)) { apagarFotos(novas); showToast('❌ Não consegui salvar. Tente de novo.','error',5000); return; }
   const imErr=await sbSaveImovel(im, imOriginal);
-  if(imErr){ apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
+  if(imErr){ if(imErr.prazo) manterFotos(im.fotos); else apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
   S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
   apagarFotos(tirar);
   const propOk = await gravarProprietario(im, propNome, propTel);

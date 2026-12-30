@@ -57,6 +57,9 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
         escritas.push({ metodo: m, tabela, corpo, query: url.search, caminho: url.pathname });
         // guardar: o que for inserido passa a ser lido depois, como num banco
         if (guardar && m === 'POST' && corpo) (tabelas[tabela] = tabelas[tabela] || []).push(...[].concat(corpo));
+        // editar devolve a linha inteira ja mudada, como o banco
+        const alvo = m === 'PATCH' && (tabelas[tabela] || []).find(l => 'eq.' + l.id === url.searchParams.get('id'));
+        if (alvo) return route.fulfill({ status: 200, contentType: 'application/json', json: [{ ...alvo, ...corpo }] });
         return route.fulfill({ status: m === 'DELETE' ? 204 : 201, contentType: 'application/json', json: Array.isArray(corpo) ? corpo : (corpo ? [corpo] : []) });
       }
       if (url.pathname.startsWith('/storage/v1/object/')) {   // pasta de fotos falsa
