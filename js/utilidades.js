@@ -10,6 +10,9 @@ import { renderSegundo } from './segundo.js';
 import { renderCampanhas } from './campanhas.js';
 import { doMercado, mercadoDe, noMercado } from './mercado.js';
 import { renderAll } from './clientes.js';
+import { renderCaixa } from './caixa.js';
+import { renderLixeira } from './lixeira.js';
+import { textoDorms, textoValor } from './perfil.js';
 
 
 
@@ -115,6 +118,8 @@ export function goTo(n){
   if(n==='imoveis')renderImoveis();
   if(n==='email'){initEmail();renderReativacao().then(renderCliques);renderSegundo();}
   if(n==='campanhas')renderCampanhas();
+  if(n==='conversas')renderCaixa();
+  if(n==='lixeira')renderLixeira();
 }
 export function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebar-overlay').classList.toggle('open');}
 export function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('open');}
@@ -216,25 +221,26 @@ export function exportExcel(tipo) {
 
   if(tipo === 'clientes') {
     filename = 'clientes_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
-    rows.push(['Nome','Telefone','Email','Status','Potencial','Momento','Imóvel Origem','Imóvel Atual','Local','Origem','Mercado','Score','Dias Sem Atualizar','Observação']);
+    rows.push(['Nome','Telefone','Email','Status','Potencial','Momento','Imóvel Origem','Imóvel Atual','Local','Origem','Mercado','Score','Dias Sem Atualizar','Observação','Procura: Tipo','Procura: Valor','Procura: Dormitórios','Procura: Região']);
     doMercado(S.DB).forEach(c => {
       const d = getDias(c);
       const sc = calcScore({...c, diasSemAtualiz: d});
       rows.push([
         c.nome||'', c.telefone||'', c.email||'', c.status||'', c.potencial||'',
         c.momento||'', c.imovelOrigem||'', c.imovelAtual||'', c.local||'',
-        c.origem||'', mercadoDe(c), sc, d, c.obs||''
+        c.origem||'', mercadoDe(c), sc, d, c.obs||'',
+        (c.procuraTipos||[]).join(', '), textoValor(c), textoDorms(c), c.procuraRegiao||''
       ]);
     });
   } else if(tipo === 'imoveis') {
     filename = 'imoveis_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
-    rows.push(['Nome/Edifício','Tipo','Unidade','Torre','Código','Bairro','Valor','Dormitórios','Banheiros','Suítes','Vagas','Mobiliado','Permuta','Parcelamento','Origem Proprietário','Mercado','Observação']);
+    rows.push(['Nome/Edifício','Tipo','Unidade','Torre','Código','Bairro','Valor','Dormitórios','Banheiros','Suítes','Vagas','Mobiliado','Permuta','Parcelamento','Origem Proprietário','Mercado','Observação','Área m²','Situação','Link']);
     doMercado(S.IMOVEIS).forEach(im => {
       rows.push([
         im.nome||'', im.tipo||'', im.unidade||'', im.torre||'', im.codigo||'',
         im.bairro||'', im.valor||'', im.dorms||'', im.banheiros||'', im.suites||'',
         im.vagas||'', im.mobiliado||'', im.permuta||'', im.parcelamento||'',
-        im.origemProp||'', mercadoDe(im), im.obs||''
+        im.origemProp||'', mercadoDe(im), im.obs||'', im.area ? valorBR(im.area) : '', im.situacao||'', im.link||''
       ]);
     });
   } else if(tipo === 'visitas') {
@@ -299,7 +305,7 @@ export function exportPDF(tipo) {
   } else if(tipo === 'imoveis') {
     title = 'Portfólio de Imóveis — ' + date;
     const rows = doMercado(S.IMOVEIS).map(escObj).map(im => `<tr>
-      <td><strong>${im.nome||'—'}</strong></td>
+      <td><strong>${im.nome||'—'}</strong>${im.situacao==='Vendido'?' (vendido)':''}</td>
       <td>${im.tipo||'—'}</td>
       <td>${im.unidade||'—'}</td>
       <td>${im.bairro||'—'}</td>

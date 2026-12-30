@@ -113,7 +113,7 @@ export function renderVisitas(){
 }
 
 export async function deleteVis(id){
-  showConfirm('Excluir visita?','Tem certeza? Esta ação não pode ser desfeita.','📅', async ()=>{
+  showConfirm('Excluir visita?','Vai para a Lixeira, onde dá para restaurar por 30 dias.','📅', async ()=>{
     const delErr=await sbDeleteVis(id);
     if(delErr){showToast('❌ Não foi excluída: '+delErr.message,'error',5000);return;}
     S.VIS=S.VIS.filter(v=>v.id!==id);renderVisitas();

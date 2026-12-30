@@ -1,7 +1,7 @@
 // Sala: clientes. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 import { SB_KEY, SB_URL } from './config.js';
-import { avClr, bCl, bGr, bPot, bPr, bSt, buildWA, esc, escObj, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, showConfirm, showToast } from './utilidades.js';
+import { valorBR, avClr, bCl, bGr, bPot, bPr, bSt, buildWA, esc, escObj, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, setLayout, showConfirm, showToast } from './utilidades.js';
 import { renderDash } from './painel.js';
 import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
 import { renderDests } from './email.js';
@@ -12,10 +12,16 @@ import { tabelaClientes, tabelaVisitas } from './tabelas.js';
 import { renderImoveis } from './imoveis.js';
 import { renderReativacao } from './reativacao.js';
 import { doMercado, mercadoDe, mercadoPadrao, mercadoPeloCanal, noMercado, pintarMercado } from './mercado.js';
+import { valorDigitado } from './imoveis.js';
+import { TIPOS, textoDorms, textoValor } from './perfil.js';
+import { perguntarRepetido } from './repetidos.js';
+import { juntarConversa, renderCaixa, renderConversasDoCliente } from './caixa.js';
+import { carregarLembretes, formLembrete, renderLembretesDoCliente } from './lembretes.js';
 
 
 
 
+const numero = v => v == null || v === '' ? null : Number(v);
 // Converte snake_case Supabase → camelCase CRM
 export const fromSB = row => ({
   id: row.id,
@@ -38,6 +44,12 @@ export const fromSB = row => ({
   contatos: row.contatos||[],
   local: row.local||'',
   obs: row.obs||'',
+  procuraTipos: row.procura_tipos||[],
+  procuraValorMin: numero(row.procura_valor_min),
+  procuraValorMax: numero(row.procura_valor_max),
+  procuraDormsMin: numero(row.procura_dorms_min),
+  procuraDormsMax: numero(row.procura_dorms_max),
+  procuraRegiao: row.procura_regiao||'',
   createdAt: row.created_at||new Date().toISOString(),
   lastEdit: row.updated_at||row.created_at||new Date().toISOString()
 });
@@ -64,6 +76,12 @@ export const toSB = c => ({
   contatos: c.contatos||[],
   local: c.local||null,
   obs: c.obs||null,
+  procura_tipos: c.procuraTipos?.length ? c.procuraTipos : null,
+  procura_valor_min: c.procuraValorMin ?? null,
+  procura_valor_max: c.procuraValorMax ?? null,
+  procura_dorms_min: c.procuraDormsMin ?? null,
+  procura_dorms_max: c.procuraDormsMax ?? null,
+  procura_regiao: c.procuraRegiao||null,
   created_at: c.createdAt||new Date().toISOString()
 });
 
@@ -194,6 +212,7 @@ export function escolherMercado(m) {
   if(m===S.mercado) return;
   S.mercado = m; localStorage.setItem('crm_mercado', m); pintarMercado();
   renderAll(); renderDash(); renderDests(); renderImoveis(); renderReativacao();
+  if(document.getElementById('view-conversas').classList.contains('active')) renderCaixa();
   const aberto = S.DB.find(c => c.id === S.activeClient);
   if(aberto && !noMercado(aberto)) { closeDetail(); abrirPrimeiro(); }
 }
@@ -227,7 +246,9 @@ export async function initData() {
   }
   renderAll(); renderDash(); renderVisitas(); renderDests(); renderCliSel();
   pintarMercado(); abrirPrimeiro();
+  carregarLembretes();
   await loadImoveis();
+  if(S.activeClient) renderMatches(S.activeClient);
   atualizarIndicador();
   clearInterval(window._sbStatusInterval);
   window._sbStatusInterval = setInterval(async () => {
@@ -412,7 +433,16 @@ export function selectClient(id){
         <div class="icard"><div class="ilbl">Sinais de Interesse</div><div class="chips-row">${chipH(c.sinais||[],'#60a5fa')}</div></div>
         <div class="icard"><div class="ilbl">Nível de Contato</div><div class="chips-row">${chipH(c.contatos||[],'#34d399')}</div></div>
       </div>
+      <div class="nota-section-title procura-tit">🔎 O que procura</div>
+      <div class="info-grid" id="procura-${c.id}">
+        <div class="icard"><div class="ilbl">Tipo</div><div class="ival">${(c.procuraTipos||[]).join(', ')||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Valor</div><div class="ival accent">${textoValor(raw)||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Dormitórios</div><div class="ival">${textoDorms(raw)||'—'}</div></div>
+        <div class="icard"><div class="ilbl">Região</div><div class="ival">${c.procuraRegiao||c.local||'—'}</div></div>
+      </div>
       ${c.obs?`<div class="obs-card"><div class="obs-lbl">💡 Observação Estratégica</div><div class="obs-txt">"${c.obs}"</div></div>`:''}
+      ${!raw.userId||raw.userId===S.currentUser?.id?`<div class="nota-section"><div class="nota-section-title">⏰ Lembretes</div>${formLembrete(c.id)}</div>
+      <div class="nota-section"><div class="nota-section-title">💬 Conversas</div><div id="conversas-${c.id}"></div></div>`:''}
       <div class="nota-section">
         <div class="nota-section-title">📝 Notas Rápidas</div>
         <div class="nota-input-wrap">
@@ -446,10 +476,19 @@ export function selectClient(id){
         <div class="hist-timeline" id="hist-list-${c.id}"></div>
       </div>
     </div>`;
+  renderLembretesDoCliente(c.id);
+  renderConversasDoCliente(c.id);
   renderNotes(c.id);
   renderInteractions(c.id);
   renderMatches(c.id);
   if(window.innerWidth<=700) document.getElementById('detail-pane').classList.add('open');
+}
+
+// de qualquer tela para a ficha do cliente
+export function abrirFicha(id){
+  if(!S.DB.some(c=>c.id===id)){showToast('Não achei este cliente.','error');return;}
+  if(S.curLayout!=='c')setLayout('c');
+  goTo('clientes');selectClient(id);
 }
 
 export function closeDetail(){document.getElementById('detail-pane').classList.remove('open');S.activeClient=null;}
@@ -458,12 +497,12 @@ export async function deleteClient(id){
   const c = S.DB.find(x=>x.id===id);
   showConfirm(
     'Excluir cliente?',
-    `Tem certeza que deseja excluir "${c?c.nome:'este cliente'}"? Esta ação não pode ser desfeita.`,
+    `Tem certeza que deseja excluir "${c?c.nome:'este cliente'}"? Vai para a Lixeira, onde dá para restaurar por 30 dias.`,
     '👤',
     async () => {
       const delErr = await sbDeleteClient(id);
       if(delErr) { showToast('❌ Não foi excluído: '+delErr.message,'error',5000); return; }
-      S.DB=S.DB.filter(c=>c.id!==id); S.activeClient=null;
+      S.DB=S.DB.filter(c=>c.id!==id); S.LEMBRETES=S.LEMBRETES.filter(l=>l.cliente_id!==id); S.activeClient=null;
       document.getElementById('detail-content').innerHTML='<div class="empty-detail"><div style="font-size:36px">🗑</div><div>Removido</div></div>';
       if(window.innerWidth<=700) closeDetail();
       renderAll(); renderDash(); renderDests(); renderCliSel();
@@ -482,12 +521,12 @@ export function clearFilters(){['fa-status','fa-classif','fa-prio'].forEach(i=>{
 // origem gravada por um agente pode nao estar na lista: entra como opcao, para nao se perder ao salvar
 function porOrigemNoCampo(o){const s=document.getElementById('f-origem');s.querySelectorAll('[data-extra]').forEach(x=>x.remove());s.value=o;if(o&&s.value!==o){const x=new Option(o,o);x.dataset.extra='1';s.add(x);s.value=o;}}
 export function openModal(id){
-  S.editId=id||null;
+  S.editId=id||null; S.conversaPendente=null; document.getElementById('f-repetido').hidden=true;
   document.getElementById('modal-title').textContent=id?'Editar Cliente':'Novo Cliente';
-  ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
+  ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs','f-pvmin','f-pvmax','f-pdmin','f-pdmax','f-pregiao'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   ['f-origem','f-status','f-pot','f-momento','f-motivo','f-objecao','f-decisor'].forEach(i=>document.getElementById(i).value='');
   porOrigemNoCampo('');document.getElementById('f-mercado').value=mercadoPadrao();mercadoPeloCanal('');
-  document.querySelectorAll('#g-sinal .chip,#g-contato .chip').forEach(ch=>{ch.classList.remove('on');ch.classList.add('off');});
+  document.querySelectorAll('#g-sinal .chip,#g-contato .chip,#g-procura .chip').forEach(ch=>{ch.classList.remove('on');ch.classList.add('off');});
   document.querySelectorAll('.lchip').forEach(ch=>ch.classList.remove('on'));
   document.getElementById('local-outro').value='';document.getElementById('local-outro').classList.remove('show');
   document.getElementById('wa-prev').innerHTML='';
@@ -504,6 +543,9 @@ export function openModal(id){
       document.getElementById('f-objecao').value=c.objecao||'';document.getElementById('f-decisor').value=c.decisor||'';
       (c.sinais||[]).forEach(v=>{const ch=document.querySelector(`#g-sinal [data-v="${CSS.escape(v)}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
       (c.contatos||[]).forEach(v=>{const ch=document.querySelector(`#g-contato [data-v="${CSS.escape(v)}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
+      (c.procuraTipos||[]).forEach(v=>{const ch=document.querySelector(`#g-procura [data-v="${CSS.escape(v)}"]`);if(ch){ch.classList.add('on');ch.classList.remove('off');}});
+      document.getElementById('f-pvmin').value=c.procuraValorMin==null?'':valorBR(c.procuraValorMin);document.getElementById('f-pvmax').value=c.procuraValorMax==null?'':valorBR(c.procuraValorMax);
+      document.getElementById('f-pdmin').value=c.procuraDormsMin??'';document.getElementById('f-pdmax').value=c.procuraDormsMax??'';document.getElementById('f-pregiao').value=c.procuraRegiao||'';
       const lc=document.querySelector(`.lchip[data-v="${CSS.escape(c.local||'')}"]`);
       if(lc)lc.classList.add('on');
       else if(c.local){document.querySelector('.lchip[data-v="__outro__"]').classList.add('on');document.getElementById('local-outro').value=c.local;document.getElementById('local-outro').classList.add('show');}
@@ -514,7 +556,7 @@ export function openModal(id){
   guardarFicha('modal-overlay');
 }
 
-export function closeModal(){esquecerPergunta();document.getElementById('modal-overlay').classList.remove('open');S.editId=null;}
+export function closeModal(){esquecerPergunta();document.getElementById('modal-overlay').classList.remove('open');S.editId=null;S.conversaPendente=null;}
 export function togChip(el){el.classList.toggle('on');el.classList.toggle('off');computeAll();}
 export function togLocal(el){document.querySelectorAll('.lchip').forEach(c=>c.classList.remove('on'));el.classList.add('on');el.dataset.v==='__outro__'?document.getElementById('local-outro').classList.add('show'):document.getElementById('local-outro').classList.remove('show');computeAll();}
 export function getChips(gid){return Array.from(document.querySelectorAll(`#${gid} .chip.on`)).map(c=>c.dataset.v);}
@@ -528,19 +570,42 @@ export function computeAll(){
   document.getElementById('cv-score').textContent=sc;document.getElementById('cv-class').textContent=cl;document.getElementById('cv-prio').textContent=pr;document.getElementById('cv-garg').textContent=ga;
 }
 
-export async function saveClient(){
+// perfil do que procura, como esta na ficha. null = algum campo nao deu para entender (ja avisou)
+function lerProcura(){
+  const v=i=>document.getElementById(i).value.trim(),erro=(i,m)=>{showToast(m,'error',5000);document.getElementById(i).focus();return null;},r={};
+  for(const [i,k] of [['f-pvmin','procuraValorMin'],['f-pvmax','procuraValorMax']]){const n=valorDigitado(v(i));if(n===undefined)return erro(i,'Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão');r[k]=n;}
+  for(const [i,k] of [['f-pdmin','procuraDormsMin'],['f-pdmax','procuraDormsMax']]){if(!/^\d{0,2}$/.test(v(i)))return erro(i,'Dormitórios: escreva só o número, por exemplo 3');r[k]=v(i)?Number(v(i)):null;}
+  for(const [a,b] of [['procuraValorMin','procuraValorMax'],['procuraDormsMin','procuraDormsMax']])if(r[a]!=null&&r[b]!=null&&r[a]>r[b])[r[a],r[b]]=[r[b],r[a]];
+  // tipo que esta no banco e nao na lista da tela nao se perde ao salvar
+  const antigos=((S.DB.find(x=>x.id===S.editId)||{}).procuraTipos||[]).filter(t=>!TIPOS.includes(t));
+  return {...r,procuraTipos:[...getChips('g-procura'),...antigos],procuraRegiao:v('f-pregiao')};
+}
+
+export async function saveClient(mesmoRepetido){
+  if(S.salvandoCliente) return;   // dois toques no Salvar nao criam dois clientes
+  const procura=lerProcura(); if(!procura) return;
+  if(!S.editId&&mesmoRepetido!==true&&perguntarRepetido()) return;
+  S.salvandoCliente=true;
+  try { await gravarFicha(procura); } finally { S.salvandoCliente=false; }
+}
+async function gravarFicha(procura){
+  const conversa=S.conversaPendente;
   let nome=document.getElementById('f-nome').value.trim();
   if(!nome) nome = 'Lead sem nome';
   const now=new Date().toISOString();
-  const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
+  const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),...procura,lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
   const originalDB=[...S.DB];
   if(S.editId)S.DB=S.DB.map(c=>c.id===S.editId?data:c);else S.DB.push(data);
   const saveErr=await sbSaveClient(data);
   if(saveErr){ S.DB=originalDB; showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
   closeModal();renderAll();renderDash();renderDests();renderCliSel();
   if(S.curLayout==='c') selectClient(data.id);
+  if(conversa){
+    if(!await juntarConversa(conversa,data.id)) showToast('Cliente salvo, mas a conversa não foi junta. Em Conversas, use "Juntar a um cliente".','error',7000);
+    return;
+  }
   showToast((S.editId?'Atualizado!':'Cliente salvo!')+(noMercado(data)?'':` Está em ${data.mercado}: mude a chave do topo para ver.`),'success');
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { escolherMercado, maisClientes, buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient });
+Object.assign(window, { escolherMercado, maisClientes, buscarTodos, fromSB, toSB, sbSaveClient, sbDeleteClient, showNotaPopup, closeNotaPopup, irParaClientesAtivos, irParaClientes, atualizarIndicador, initData, renderA, renderB, renderC, renderAll, selectClient, closeDetail, deleteClient, setChipFilter, onSearch, clearFilters, openModal, closeModal, togChip, togLocal, getChips, getLocal, waPreview, computeAll, saveClient, abrirFicha });

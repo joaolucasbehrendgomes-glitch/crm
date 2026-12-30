@@ -20,5 +20,9 @@ export const tabelaSegundo = () => _sb.from('email_segundo');
 export const tabelaRespostas = () => _sb.from('email_respostas');
 export const tabelaCampanhas = () => _sb.from('email_campanhas');
 export const tabelaParados = () => _sb.from('email_parados');
+export const tabelaLembretes = () => _sb.from('lembretes');
+export const tabelaLixeira = () => _sb.from('lixeira');
+export const tabelaProprietarios = () => _sb.from('imovel_proprietarios');
+export const pastaFotos = () => _sb.storage.from('imoveis-fotos');   // pasta privada: so abre com endereco assinado
 
 Object.assign(window, { tabelaClientes, tabelaDadosFinanceiros, tabelaImoveis, tabelaInteracoes, tabelaLogAtividades, tabelaNotas, tabelaProfiles, tabelaVisitas, tabelaConversas, tabelaMensagens, tabelaResumos });

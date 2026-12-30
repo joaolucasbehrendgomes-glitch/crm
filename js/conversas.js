@@ -30,7 +30,7 @@ export async function renderConversas() {
   let conversas, mensagens, resumos = [], semResumos = false;
   try {
     [conversas, mensagens] = await Promise.all([
-      lerTudo(() => tabelaConversas().select('id,user_id,canal,cliente_id,contato_nome,ultima_mensagem_em,mercado').eq('user_id', eu).order('ultima_mensagem_em', { ascending: false, nullsFirst: false }).order('id')),
+      lerTudo(() => tabelaConversas().select('id,user_id,canal,cliente_id,contato_nome,ultima_mensagem_em,mercado,recusada_em').eq('user_id', eu).order('ultima_mensagem_em', { ascending: false, nullsFirst: false }).order('id')),
       lerTudo(() => tabelaMensagens().select('conversa_id,user_id,direcao,enviada_em').eq('user_id', eu).gte('enviada_em', desde).order('enviada_em').order('id')),
     ]);
   } catch (e) {
@@ -60,7 +60,7 @@ export async function renderConversas() {
     .map(([o, q]) => `<div class="conv-item"><div class="conv-val">${q}</div><div class="conv-lbl">${esc(o)}</div></div>`).join('');
 
   const porId = new Map(resumos.map(r => [r.conversa_id, r]));
-  const todas = minhas.filter(c => porId.has(c.id) || !c.cliente_id).sort((a, b) => !!a.cliente_id - !!b.cliente_id);   // sem cliente primeiro
+  const todas = minhas.filter(c => !c.recusada_em && (porId.has(c.id) || !c.cliente_id)).sort((a, b) => !!a.cliente_id - !!b.cliente_id);   // sem cliente primeiro
   // o painel se redesenha sozinho: guarda o que o corretor estava digitando
   const digitado = new Map([...elLista.querySelectorAll('.conversa-busca')].filter(i => i.value || i === document.activeElement)
     .map(i => [i.closest('.conversa-item').dataset.id, { texto: i.value, foco: i === document.activeElement, ini: i.selectionStart, fim: i.selectionEnd }]));

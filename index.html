@@ -754,6 +754,27 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
 @media(min-width:600px) and (max-width:900px){:root{--baixo:58px}.bnav-lbl{display:block}.bnav-item{gap:2px}.bnav-icon{font-size:20px}}
 /* celular deitado: barras mais baixas, para sobrar tela */
 @media(max-height:480px){:root{--topo:50px;--baixo:44px}.bnav-lbl{display:none}.modal-header,.modal-footer{padding-top:10px;padding-bottom:10px}.sidebar .nav-item{padding-top:7px;padding-bottom:7px}.list-header{padding:6px 10px}.filter-chips{flex-wrap:nowrap;overflow-x:auto;margin-top:0}.fchip{flex-shrink:0}}
+
+/* ===== ESSENCIAIS: conversas, lembretes, lixeira, fotos, repetido ===== */
+.cx-vazio{color:var(--text3);font-size:13px;padding:20px;text-align:center}
+.cx-item{align-items:flex-start}.cx-resumo{white-space:pre-wrap;margin-top:4px;overflow-wrap:anywhere}
+.cx-bts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.cx-parecido{font-size:12px;color:var(--amber);margin-top:6px}.cx-busca{margin-top:8px}.cx-achados{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.cx-msgs{max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px;background:var(--bg3);border-radius:10px}
+.cx-msg{max-width:85%;padding:7px 10px;border-radius:9px;background:var(--bg2);border:1px solid var(--border)}.cx-msg.meu{align-self:flex-end;border-color:var(--gold-dim)}
+.cx-quem{font-size:11px;color:var(--text3)}.cx-texto{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+button.fchip,button.lem-nome{font-family:inherit}
+.lem-form{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-bottom:8px}.lem-item{flex-wrap:wrap}.lem-item .ait-info{min-width:180px}.lem-bts{display:flex;gap:6px;flex-wrap:wrap}
+.lem-texto{font-size:13px;overflow-wrap:anywhere}.lem-atraso{color:var(--red);font-weight:600}.lem-nome{background:none;border:none;color:var(--gold);font-weight:600;font-size:13px;padding:0;min-height:36px;text-align:left;cursor:pointer}
+#dash-lembretes,[id^="lembretes-"]{display:flex;flex-direction:column;gap:8px}
+.procura-tit{margin-top:14px}.rep-aviso{color:var(--amber);font-size:13px}.rep-aviso[hidden]{display:none}
+.rep-box{max-width:460px;max-height:85vh;overflow-y:auto}.rep-item{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;border-top:1px solid var(--border);padding:10px 0;overflow-wrap:anywhere}.rep-item>div{min-width:0}.rep-item button{flex-shrink:0}.rep-box .confirm-btns{margin-top:12px;flex-wrap:wrap}
+.im-tres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.im-dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fotos-linha{display:flex;flex-wrap:wrap;gap:8px}.foto-item{position:relative;width:104px}.foto-item img{width:104px;height:78px;object-fit:cover;border-radius:8px;background:var(--bg3);display:block}.foto-capa{font-size:11px;color:var(--gold);padding:4px}
+.im-capa{position:relative;width:96px;height:72px;border:none;border-radius:10px;overflow:hidden;padding:0;background:var(--bg3);cursor:pointer;flex-shrink:0}.im-capa img{width:100%;height:100%;object-fit:cover;display:block}.im-capa span{position:absolute;right:4px;bottom:4px;font-size:10px;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:1px 5px}
+.im-vendido{font-size:11px;background:#dc2626;color:#fff;border-radius:5px;padding:2px 7px}.im-prop{font-size:12px;color:var(--text2);margin-top:6px;overflow-wrap:anywhere}.im-link{display:inline-flex;align-items:center;min-height:36px;font-size:12px;color:var(--blue)}
+.fotos-box{width:min(96vw,900px);max-height:94vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px}.fotos-box .btn-secondary{position:sticky;top:0;align-self:flex-end;background:var(--bg2);min-height:44px}#fotos-lista{display:flex;flex-direction:column;gap:10px}#fotos-lista img{width:100%;border-radius:10px;background:var(--bg3);min-height:80px}
+@media(max-width:700px){.lem-form,.im-tres,.im-dois{grid-template-columns:1fr}.im-card{flex-wrap:wrap}}
 </style>
 
 </head>
@@ -954,11 +975,13 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
   <div class="sidebar" id="sidebar">
     <div class="sidebar-nav">
       <div class="nav-item active" id="nav-clientes" onclick="goTo('clientes')"><span class="nav-icon">👤</span>Clientes</div>
+      <div class="nav-item" id="nav-conversas" onclick="goTo('conversas')"><span class="nav-icon">💬</span>Conversas</div>
       <div class="nav-item" id="nav-imoveis" onclick="goTo('imoveis')"><span class="nav-icon">🏠</span>Imóveis</div>
       <div class="nav-item" id="nav-dashboard" onclick="goTo('dashboard')"><span class="nav-icon">📊</span>Dashboard</div>
       <div class="nav-item" id="nav-visitas" onclick="goTo('visitas')"><span class="nav-icon">📅</span>Visitas</div>
       <div class="nav-item" id="nav-email" onclick="goTo('email')"><span class="nav-icon">📧</span>E-mail em Massa</div>
       <div class="nav-item" id="nav-campanhas" onclick="goTo('campanhas')"><span class="nav-icon">🗓️</span>Campanhas</div>
+      <div class="nav-item" id="nav-lixeira" onclick="goTo('lixeira')"><span class="nav-icon">🗑️</span>Lixeira</div>
       <div class="nav-item" id="nav-admin" onclick="goTo('admin')" style="display:none"><span class="nav-icon">👥</span>Usuários</div>
     </div>
     <div class="sidebar-footer">
@@ -1033,6 +1056,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
           <div id="im-count" style="font-size:13px;color:var(--text3)">0 imóvel(eis)</div>
           <button class="btn-add" onclick="openImovelModal()">＋ Novo Imóvel</button>
         </div>
+        <div class="filter-chips" id="im-situacoes" style="margin:0 0 12px"></div>
         <div id="im-list" style="display:flex;flex-direction:column;gap:10px;padding-bottom:40px"></div>
       </div>
     </div>
@@ -1048,6 +1072,8 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
           <button class="exp-btn blue" onclick="exportPDF('clientes')">🖨️ Clientes PDF</button>
           <button class="exp-btn blue" onclick="exportPDF('imoveis')">🖨️ Imóveis PDF</button>
         </div>
+        <div class="dash-sub">⏰ Lembretes</div>
+        <div class="atacar-list" id="dash-lembretes" style="margin-bottom:20px"></div>
         <div class="stats-grid" id="dash-stats"></div>
         <div class="funil-section">
           <div class="funil-title">📊 Funil de Conversão</div>
@@ -1059,11 +1085,29 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
         <div class="dash-sub">Origem dos leads</div>
         <div class="conv-total" id="dash-origens"></div>
         <div class="dash-sub">💬 Conversas: resumo e cliente</div>
+        <button class="exp-btn blue" style="margin-bottom:10px" onclick="goTo('conversas')">Abrir as conversas e decidir</button>
         <div class="atacar-list" id="dash-conversas"></div>
         <div class="dash-sub">📞 Quem ligar hoje</div>
         <div class="atacar-list" id="dash-fila"></div>
         <div class="dash-sub">🔥 Leads para Atacar Agora</div>
         <div class="atacar-list" id="dash-atacar"></div>
+      </div>
+    </div>
+
+    <!-- VIEW: CONVERSAS -->
+    <div class="view" id="view-conversas" style="overflow-y:auto">
+      <div class="dash-scroll">
+        <div class="section-title">Conversas do <span>WhatsApp e Instagram</span></div>
+        <div class="filter-chips" id="cx-abas" style="margin:0 0 12px"></div>
+        <div class="atacar-list" id="cx-lista"></div>
+      </div>
+    </div>
+
+    <!-- VIEW: LIXEIRA -->
+    <div class="view" id="view-lixeira" style="overflow-y:auto">
+      <div class="dash-scroll">
+        <div class="section-title">Lixeira <span>30 dias</span></div>
+        <div class="atacar-list" id="lx-lista"></div>
       </div>
     </div>
 
@@ -1239,6 +1283,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
 <div class="bottom-nav">
   <div class="bnav-inner">
     <button class="bnav-item active" id="bnav-clientes" onclick="goTo('clientes')"><span class="bnav-icon">👤</span><span class="bnav-lbl">Clientes</span></button>
+    <button class="bnav-item" id="bnav-conversas" onclick="goTo('conversas')"><span class="bnav-icon">💬</span><span class="bnav-lbl">Conversas</span></button>
     <button class="bnav-item" id="bnav-imoveis" onclick="goTo('imoveis')"><span class="bnav-icon">🏠</span><span class="bnav-lbl">Imóveis</span></button>
     <button class="bnav-item" id="bnav-dashboard" onclick="goTo('dashboard')"><span class="bnav-icon">📊</span><span class="bnav-lbl">Dashboard</span></button>
     <button class="bnav-item" id="bnav-visitas" onclick="goTo('visitas')"><span class="bnav-icon">📅</span><span class="bnav-lbl">Visitas</span></button>
@@ -1282,7 +1327,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
   <div class="confirm-box">
     <div class="confirm-icon" id="confirm-icon">🗑</div>
     <div class="confirm-title" id="confirm-title">Confirmar exclusão</div>
-    <div class="confirm-msg" id="confirm-msg">Esta ação não pode ser desfeita.</div>
+    <div class="confirm-msg" id="confirm-msg"></div>
     <input class="confirm-input" id="confirm-input" placeholder='Digite "EXCLUIR" para confirmar' oninput="onConfirmInput()" autocomplete="off">
     <div class="confirm-btns">
       <button class="confirm-cancel" onclick="closeConfirm()">Cancelar</button>
@@ -1301,6 +1346,23 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
       <button class="confirm-ok active" id="sair-sim" onclick="sairSemSalvar()">Sair sem salvar</button>
     </div>
   </div>
+</div>
+
+<!-- CLIENTE REPETIDO -->
+<div class="confirm-overlay" id="repetido-overlay" role="alertdialog" aria-modal="true" aria-labelledby="repetido-title">
+  <div class="confirm-box rep-box">
+    <div class="confirm-title" id="repetido-title">Este cliente já existe?</div>
+    <div id="repetido-lista"></div>
+    <div class="confirm-btns">
+      <button class="btn-secondary" id="repetido-voltar" onclick="fecharRepetido()">Voltar</button>
+      <button class="btn-primary" id="repetido-salvar" onclick="salvarMesmoAssim()">É outra pessoa, salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- FOTOS DO IMOVEL -->
+<div class="confirm-overlay" id="fotos-overlay" role="dialog" aria-modal="true" aria-label="Fotos do imóvel">
+  <div class="fotos-box"><button class="btn-secondary" id="fotos-fechar" onclick="fecharFotos()">Fechar</button><div id="fotos-lista"></div></div>
 </div>
 
 <!-- KEYBOARD SHORTCUTS HINT -->
@@ -1342,7 +1404,8 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
           <select class="fi" id="im-tipo">
             <option value="">Selecione...</option>
             <option>Apartamento</option><option>Cobertura</option><option>Studio</option>
-            <option>Casa</option><option>Terreno</option><option>Comercial</option>
+            <option>Casa</option><option>Terreno</option><option>Loteamento</option>
+            <option>Comercial</option><option>Sala Comercial</option><option>Galpão</option><option>Fazenda</option><option>Outro</option>
           </select>
         </div>
         <div class="fg"><label class="fl">Código do Imóvel</label><input class="fi" id="im-codigo" placeholder="Ex: 1042-B"></div>
@@ -1352,7 +1415,17 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
         <div class="fg"><label class="fl">Torre</label><input class="fi" id="im-torre" placeholder="Ex: Torre A"></div>
       </div>
       <div class="fg"><label class="fl">Bairro / Cidade</label><input class="fi" id="im-bairro" placeholder="Ex: Balneário Camboriú"></div>
-      <div class="fg"><label class="fl">Valor</label><input class="fi" id="im-valor" placeholder="Ex: 6.500.000"></div>
+      <div class="im-tres">
+        <div class="fg"><label class="fl">Valor</label><input class="fi" id="im-valor" placeholder="Ex: 6.500.000"></div>
+        <div class="fg"><label class="fl" for="im-area">Área (m²)</label><input class="fi" id="im-area" inputmode="decimal" placeholder="Ex: 120"></div>
+        <div class="fg"><label class="fl" for="im-situacao">Situação</label><select class="fi" id="im-situacao"><option>Disponível</option><option>Vendido</option></select></div>
+      </div>
+      <div class="fg"><label class="fl" for="im-fotos-campo">Fotos</label><div class="fotos-linha" id="im-fotos"></div><input type="hidden" id="im-fotos-estado"><input class="fi" type="file" id="im-fotos-campo" accept="image/*" multiple onchange="escolherFotos(this)"></div>
+      <div class="fg"><label class="fl" for="im-link">Link do anúncio</label><input class="fi" id="im-link" inputmode="url" autocapitalize="off" placeholder="https://..."></div>
+      <div class="im-dois">
+        <div class="fg"><label class="fl" for="im-propnome">Proprietário</label><input class="fi" id="im-propnome" maxlength="200" placeholder="Nome"></div>
+        <div class="fg"><label class="fl" for="im-proptel">Telefone do proprietário</label><input class="fi" id="im-proptel" type="tel" maxlength="60" placeholder="48999999999"></div>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px">
         <div class="fg"><label class="fl">Dorms</label><input class="fi" id="im-dorms" placeholder="Ex: 3"></div>
         <div class="fg"><label class="fl">Banheiros</label><input class="fi" id="im-banheiros" placeholder="Ex: 2"></div>
@@ -1375,7 +1448,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="closeImovelModal()">Cancelar</button>
-      <button class="btn-save" onclick="saveImovel()">💾 Salvar Imóvel</button>
+      <button class="btn-save" id="im-salvar" onclick="saveImovel()">💾 Salvar Imóvel</button>
     </div>
   </div>
 </div>
@@ -1386,9 +1459,10 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
     <div class="modal-title" id="modal-title">Novo Cliente</div>
     <div class="form-grid">
       <div class="fg"><label class="fl">Data do Lead</label><input type="date" class="fi" id="f-data"></div>
-      <div class="fg"><label class="fl">Nome *</label><input type="text" class="fi" id="f-nome" placeholder="Nome completo"></div>
-      <div class="fg"><label class="fl">Telefone / WhatsApp</label><input type="tel" class="fi" id="f-tel" placeholder="47999999999" oninput="waPreview()"><div class="fi-info" id="wa-prev"></div></div>
-      <div class="fg"><label class="fl">E-mail</label><input type="email" class="fi" id="f-email" placeholder="email@exemplo.com"></div>
+      <div class="fg"><label class="fl">Nome *</label><input type="text" class="fi" id="f-nome" placeholder="Nome completo" onchange="avisarRepetido()"></div>
+      <div class="fg"><label class="fl">Telefone / WhatsApp</label><input type="tel" class="fi" id="f-tel" placeholder="47999999999" oninput="waPreview()" onchange="avisarRepetido()"><div class="fi-info" id="wa-prev"></div></div>
+      <div class="fg"><label class="fl">E-mail</label><input type="email" class="fi" id="f-email" placeholder="email@exemplo.com" onchange="avisarRepetido()"></div>
+      <div class="fg full rep-aviso" id="f-repetido" role="status" hidden></div>
       <div class="fg"><label class="fl">Origem</label>
         <select class="fs" id="f-origem" onchange="mercadoPeloCanal(this.value)"><option value="">Selecione...</option><option>Site Busca Direta</option><option>Google</option><option>Instagram</option><option>TikTok</option><option>Indicação</option><option>Tráfego Imobiliária</option><option>Tráfego Próprio</option><option>Vitrine</option><option>Lista de contatos</option><option>Cliente Antigo</option><option>GPT</option><option>Vazio</option><optgroup label="Canais do Brasil"><option>WhatsApp 47</option><option>Instagram @joaolucasjurere</option><option>Facebook Brasil</option><option>Site Brasil</option></optgroup><optgroup label="Canais do Paraguai"><option>WhatsApp +595</option><option>Instagram @joaolucasparaguay</option><option>Facebook João Lucas Paraguay</option><option>Site Paraguai</option></optgroup></select>
       </div>
@@ -1446,6 +1520,24 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
         </div>
         <input type="text" class="fi local-outro" id="local-outro" placeholder="Digite o local..." oninput="computeAll()">
       </div>
+      <div class="fg full"><label class="fl">O que procura: tipo (múltiplo)</label>
+        <div class="chip-group" id="g-procura">
+          <span class="chip c-s2 off" data-v="Apartamento" onclick="togChip(this)">Apartamento</span>
+          <span class="chip c-s2 off" data-v="Cobertura" onclick="togChip(this)">Cobertura</span>
+          <span class="chip c-s2 off" data-v="Studio" onclick="togChip(this)">Studio</span>
+          <span class="chip c-s2 off" data-v="Casa" onclick="togChip(this)">Casa</span>
+          <span class="chip c-s2 off" data-v="Terreno" onclick="togChip(this)">Terreno</span>
+          <span class="chip c-s2 off" data-v="Loteamento" onclick="togChip(this)">Loteamento</span>
+          <span class="chip c-s2 off" data-v="Comercial" onclick="togChip(this)">Comercial</span>
+          <span class="chip c-s2 off" data-v="Galpão" onclick="togChip(this)">Galpão</span>
+          <span class="chip c-s2 off" data-v="Fazenda" onclick="togChip(this)">Fazenda</span>
+        </div>
+      </div>
+      <div class="fg"><label class="fl" for="f-pvmin">Valor de</label><input class="fi" id="f-pvmin" placeholder="Ex: 800 mil"></div>
+      <div class="fg"><label class="fl" for="f-pvmax">Valor até</label><input class="fi" id="f-pvmax" placeholder="Ex: 1,5 milhão"></div>
+      <div class="fg"><label class="fl" for="f-pdmin">Dormitórios de</label><input class="fi" id="f-pdmin" inputmode="numeric" maxlength="2" placeholder="Ex: 2"></div>
+      <div class="fg"><label class="fl" for="f-pdmax">Dormitórios até</label><input class="fi" id="f-pdmax" inputmode="numeric" maxlength="2" placeholder="Ex: 3"></div>
+      <div class="fg full"><label class="fl" for="f-pregiao">Região que procura</label><input class="fi" id="f-pregiao" maxlength="600" placeholder="Bairros ou cidades, separados por vírgula"></div>
       <div class="fg full"><label class="fl">Observação Estratégica</label><textarea class="ft" id="f-obs" placeholder="Notas sobre o cliente..."></textarea></div>
       <div class="fg full">
         <div class="computed-box">

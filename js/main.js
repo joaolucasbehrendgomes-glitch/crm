@@ -11,6 +11,11 @@ import './imoveis.js';
 import './atendimento.js';
 import './admin.js';
 import './utilidades.js';
+import './caixa.js';
+import './lembretes.js';
+import './lixeira.js';
+import { fecharRepetido, repetidoAberto } from './repetidos.js';
+import { fecharFotos, fotosAbertas } from './fotos.js';
 import { S } from './estado.js';
 import { _sb, chegada } from './config.js';
 import { closeDetail, closeModal, openModal } from './clientes.js';
@@ -66,13 +71,15 @@ document.getElementById('confirm-overlay').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   const tag = document.activeElement.tagName.toLowerCase();
   const typing = ['input','textarea','select'].includes(tag);
-  const modalOpen = document.getElementById('modal-overlay').classList.contains('open') ||
+  const modalOpen = repetidoAberto() || fotosAbertas() || document.getElementById('modal-overlay').classList.contains('open') ||
                     document.getElementById('imovel-modal-overlay').classList.contains('open') ||
                     document.getElementById('confirm-overlay').classList.contains('open');
 
   // ESC — fechar modais
   if(e.key === 'Escape') {
     if(document.getElementById('confirm-overlay').classList.contains('open')) { closeConfirm(); return; }
+    if(repetidoAberto()) { fecharRepetido(); return; }
+    if(fotosAbertas()) { fecharFotos(); return; }
     if(perguntandoSaida()) { ficarNaFicha(); return; }
     if(document.getElementById('imovel-modal-overlay').classList.contains('open')) { sairDaFicha('imovel-modal-overlay', closeImovelModal); return; }
     if(document.getElementById('modal-overlay').classList.contains('open')) { sairDaFicha('modal-overlay', closeModal); return; }
@@ -100,6 +107,8 @@ document.addEventListener('keydown', e => {
 document.getElementById('imovel-modal-overlay').addEventListener('click', e => {
   if(e.target === document.getElementById('imovel-modal-overlay')) sairDaFicha('imovel-modal-overlay', closeImovelModal);
 });
+document.getElementById('repetido-overlay').addEventListener('click', e => { if(e.target.id === 'repetido-overlay') fecharRepetido(); });
+document.getElementById('fotos-overlay').addEventListener('click', e => { if(e.target.id === 'fotos-overlay') fecharFotos(); });
 document.getElementById('sair-overlay').addEventListener('click', e => {
   if(e.target === document.getElementById('sair-overlay')) ficarNaFicha();
 });

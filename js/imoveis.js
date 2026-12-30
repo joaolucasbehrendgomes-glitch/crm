@@ -2,9 +2,11 @@
 import { doMercado, mercadoDe, mercadoPadrao } from './mercado.js';
 import { S } from './estado.js';
 
-import { avClr, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
+import { avClr, buildWA, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
 import { esquecerPergunta, guardarFicha } from './ficha.js';
-import { tabelaImoveis } from './tabelas.js';
+import { tabelaImoveis, tabelaProprietarios } from './tabelas.js';
+import { cabeNoValor, combinaTipo } from './perfil.js';
+import { abrirFotos, apagarFotos, fotosTiradas, lendoFotos, pintarFotos, subirFotos } from './fotos.js';
 
 
 
@@ -63,15 +65,21 @@ export function valorDigitado(s) {
   return v >= 100 ? v : undefined;
 }
 
+export const vendido = im => im.situacao === 'Vendido';
 export function calcMatch(lead, imovel) {
   let score = 0;
   const reasons = [];
 
-  // --- Localização ---
-  const leadLocal = (lead.local || '').toLowerCase();
+  // --- Tipo --- (procura casa: fazenda nem aparece)
+  const tipo = combinaTipo(lead.procuraTipos, imovel.tipo);
+  if(tipo === 'outro') return { score: 0, reasons };
+  if(tipo) { score += tipo === 'igual' ? 15 : 7; reasons.push('🏠 ' + imovel.tipo); }
+
+  // --- Localização --- (a regiao que procura; sem ela, o Local da ficha)
+  const leadLocal = (lead.procuraRegiao || lead.local || '').toLowerCase();
   const imBairro  = (imovel.bairro || '').toLowerCase();
   if(leadLocal && imBairro && (leadLocal.includes(imBairro) || imBairro.includes(leadLocal) ||
-    leadLocal.split(',').some(l => imBairro.includes(l.trim())))) {
+    leadLocal.split(',').some(l => l.trim() && imBairro.includes(l.trim())))) {
     score += 35;
     reasons.push('📍 Localização');
   } else if(leadLocal && imBairro) {
@@ -87,7 +95,11 @@ export function calcMatch(lead, imovel) {
   }
 
   // --- Valor ---
-  if(lead.imovelAtual && imovel.valor) {
+  if((lead.procuraValorMin != null || lead.procuraValorMax != null) && imovel.valor) {
+    const cabe = cabeNoValor(lead, parseVal(imovel.valor));
+    if(cabe === 'cabe') { score += 30; reasons.push('💰 Faixa de valor'); }
+    else if(cabe === 'perto') { score += 10; reasons.push('💰 Valor próximo'); }
+  } else if(lead.imovelAtual && imovel.valor) {
     const vLead = parseVal(lead.imovelAtual);
     const vIm   = parseVal(imovel.valor);
     if(vLead && vIm) {
@@ -98,7 +110,11 @@ export function calcMatch(lead, imovel) {
   }
 
   // --- Dormitórios ---
-  if(lead.imovelOrigem && imovel.dorms) {
+  if((lead.procuraDormsMin != null || lead.procuraDormsMax != null) && imovel.dorms) {
+    const d = parseInt(imovel.dorms), min = lead.procuraDormsMin ?? 0, max = lead.procuraDormsMax ?? 99;
+    if(d >= min && d <= max) { score += 20; reasons.push('🛏 Dormitórios'); }
+    else if(d >= min - 1 && d <= max + 1) { score += 10; reasons.push('🛏 Um dormitório de diferença'); }
+  } else if(lead.imovelOrigem && imovel.dorms) {
     const parseNum = s => parseInt(String(s).replace(/\D/g,'')) || 0;
     const dLead = parseNum(lead.imovelOrigem);
     const dIm   = parseNum(imovel.dorms);
@@ -123,7 +139,7 @@ export function renderMatches(clientId) {
   const lead = S.DB.find(x => x.id === clientId);
   if(!lead) return;
 
-  const scored = S.IMOVEIS.filter(im => mercadoDe(im) === mercadoDe(lead)).map(im => {   // lead do Paraguai so ve imovel do Paraguai
+  const scored = S.IMOVEIS.filter(im => mercadoDe(im) === mercadoDe(lead) && !vendido(im)).map(im => {   // lead do Paraguai so ve imovel do Paraguai
     const { score, reasons } = calcMatch(lead, im);
     return { im, score, reasons };
   }).filter(x => x.score >= 20)
@@ -182,6 +198,10 @@ export const sbSaveImovel = async (im) => {
     origem_prop: im.origemProp||null,
     obs: im.obs||null,
     mercado: mercadoDe(im),
+    area_m2: im.area ?? null,
+    situacao: im.situacao||null,
+    link: im.link||null,
+    fotos: im.fotos?.length ? im.fotos : null,
     created_at: im.createdAt||new Date().toISOString()
   };
   const { error } = await tabelaImoveis().upsert(payload, { onConflict: 'id' });
@@ -211,6 +231,7 @@ export async function loadImoveis() {
       parcelamento: r.parcelamento||'', mobiliado: r.mobiliado||'',
       origemProp: r.origem_prop||'', obs: r.obs||'',
       mercado: mercadoDe(r),
+      area: r.area_m2 == null ? null : Number(r.area_m2), situacao: r.situacao||'Disponível', link: r.link||'', fotos: r.fotos||[],
       userId: r.user_id||null,
       createdAt: r.created_at||new Date().toISOString()
     }));
@@ -218,10 +239,34 @@ export async function loadImoveis() {
   } else {
     if(error) console.error('loadImoveis:', error.message);
   }
+  const p = await tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999);
+  if(p.error) console.error('proprietarios:', p.error.message); else S.PROPRIETARIOS = new Map(p.data.map(r => [r.imovel_id, { nome: r.nome||'', telefone: r.telefone||'' }]));
 }
 
+// "1.200", "113,26", "12 ha" (hectare = 10.000 m2). Vazio = null; nao entendeu = undefined
+export function areaDigitada(s) {
+  const m = String(s ?? '').trim().match(/^(\d[\d.,]*) ?(m2|m²|mts?|ha|hectares?)?$/i);
+  if(!String(s ?? '').trim()) return null;
+  if(!m) return undefined;
+  const n = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(m[1]) ? m[1].replace(/\./g,'').replace(',','.') : /^\d+([.,]\d{1,2})?$/.test(m[1]) ? m[1].replace(',','.') : NaN;
+  const v = Math.round(Number(n) * (/^h/i.test(m[2]||'') ? 1e4 : 1) * 100) / 100;
+  return v > 0 && v < 1e10 ? v : undefined;
+}
+// so endereco de site. "www.x.com/1" ganha https; vazio = ''; o que nao for site = undefined
+export function linkDigitado(s) {
+  const t = String(s ?? '').trim(); if(!t) return '';
+  try { const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') && u.href.length <= 1000 ? u.href : undefined; } catch(e) { return undefined; }
+}
+
+export function filtrarSituacao(s) { S.filtroSituacao = s; renderImoveis(); }
 export function renderImoveis() {
-  const lista = doMercado(S.IMOVEIS);
+  const todos = doMercado(S.IMOVEIS), daSituacao = s => todos.filter(im => !s || (s === 'Vendido') === vendido(im)), lista = daSituacao(S.filtroSituacao);
+  document.getElementById('im-situacoes').innerHTML = [['','Todos'],['Disponível','Disponíveis'],['Vendido','Vendidos']].map(([s,t]) => `<button class="fchip${S.filtroSituacao===s?' on':''}" aria-pressed="${S.filtroSituacao===s}" onclick="filtrarSituacao('${s}')">${t} (${daSituacao(s).length})</button>`).join('');
+  if(todos.length && !lista.length) {
+    document.getElementById('im-list').innerHTML = '<div class="cx-vazio">Nenhum imóvel aqui.</div>';
+    document.getElementById('im-count').textContent = '0 imóvel(eis)';
+    return;
+  }
   if(!lista.length) {
     document.getElementById('im-list').innerHTML = `<div style="padding:30px;text-align:center;color:var(--text3)">Nenhum imóvel cadastrado${S.mercado==='Todos'?'':' em '+S.mercado}. Clique em "+ Novo Imóvel".</div>`;
     document.getElementById('im-count').textContent = '0 imóvel(eis)';
@@ -230,11 +275,11 @@ export function renderImoveis() {
   document.getElementById('im-count').textContent = `${lista.length} imóvel(eis)`;
   document.getElementById('im-list').innerHTML = lista.map(bruto => {
     const im = escObj(bruto);
-    const av = avClr(bruto.nome||'?');
-    return `<div style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;gap:12px;align-items:flex-start">
-      <div style="width:42px;height:42px;border-radius:10px;background:${av}20;color:${av};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🏠</div>
+    const av = avClr(bruto.nome||'?'), prop = S.PROPRIETARIOS.get(bruto.id), wl = prop && buildWA(prop.telefone);
+    return `<div class="im-card" style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;gap:12px;align-items:flex-start">
+      ${bruto.fotos?.length?`<button class="im-capa" onclick="verFotos('${im.id}')" aria-label="Ver ${bruto.fotos.length} foto(s)"><img alt="" data-foto="${esc(bruto.fotos[0])}"><span>📷 ${bruto.fotos.length}</span></button>`:`<div style="width:42px;height:42px;border-radius:10px;background:${av}20;color:${av};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🏠</div>`}
       <div style="flex:1;min-width:0">
-        <div style="font-weight:600;color:var(--text);font-size:15px;margin-bottom:4px">${im.nome||'Sem nome'}</div>
+        <div style="font-weight:600;color:var(--text);font-size:15px;margin-bottom:4px">${im.nome||'Sem nome'}${vendido(bruto)?' <span class="im-vendido">Vendido</span>':''}</div>
         <div style="font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
           ${im.tipo?`<span style="background:var(--bg3);padding:2px 7px;border-radius:5px">${im.tipo}</span>`:''}
           ${mercadoDe(bruto)==='Paraguai'?'<span>🌎 Paraguai</span>':''}
@@ -245,6 +290,7 @@ export function renderImoveis() {
         </div>
         <div style="font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:10px">
           ${im.valor?`<span style="color:var(--green);font-weight:600">${mercadoDe(bruto)==='Paraguai'?'Valor:':'R$'} ${esc(valorBR(bruto.valor))}</span>`:''}
+          ${bruto.area?`<span>📐 ${valorBR(bruto.area)} m²</span>`:''}
           ${im.dorms?`<span>🛏 ${im.dorms} dorms</span>`:''}
           ${im.suites?`<span>🛁 ${im.suites} suítes</span>`:''}
           ${im.banheiros?`<span>🚿 ${im.banheiros} banh</span>`:''}
@@ -254,6 +300,8 @@ export function renderImoveis() {
         ${im.permuta?`<div style="font-size:11px;color:var(--text3);margin-top:4px">Permuta: ${im.permuta}</div>`:''}
         ${im.parcelamento?`<div style="font-size:11px;color:var(--text3)">Parcelamento: ${im.parcelamento}</div>`:''}
         ${im.origemProp?`<div style="font-size:11px;color:var(--text3)">Origem proprietário: ${im.origemProp}</div>`:''}
+        ${prop?`<div class="im-prop">👤 Proprietário: ${esc([prop.nome,prop.telefone].filter(Boolean).join(' · '))}${wl?` <a class="wa-pill" href="${wl}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}</div>`:''}
+        ${/^https?:\/\//i.test(bruto.link||'')?`<a class="im-link" href="${im.link}" target="_blank" rel="noopener noreferrer">🔗 Abrir anúncio</a>`:''}
         ${im.obs?`<div style="font-size:11px;color:var(--gold);margin-top:6px;font-style:italic">"${im.obs}"</div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:4px">
@@ -263,14 +311,18 @@ export function renderImoveis() {
       </div>
     </div>`;
   }).join('');
+  pintarFotos(document.getElementById('im-list'));
 }
 
 export function openImovelModal(id) {
+  S.fichaImovel++;
   S.editImovelId = id||null;
   document.getElementById('imovel-modal-title').textContent = id ? 'Editar Imóvel' : 'Novo Imóvel';
-  const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs'];
+  const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs','im-area','im-link','im-propnome','im-proptel'];
   fields.forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
   document.getElementById('im-mercado').value = mercadoPadrao();
+  document.getElementById('im-situacao').value = 'Disponível';
+  abrirFotos([]);
   if(id) {
     const im = S.IMOVEIS.find(x=>x.id===id);
     if(im) {
@@ -291,6 +343,12 @@ export function openImovelModal(id) {
       document.getElementById('im-origemprop').value = im.origemProp||'';
       document.getElementById('im-obs').value = im.obs||'';
       document.getElementById('im-mercado').value = mercadoDe(im);
+      document.getElementById('im-area').value = im.area ? valorBR(im.area) : '';
+      document.getElementById('im-situacao').value = im.situacao||'Disponível';
+      document.getElementById('im-link').value = im.link||'';
+      document.getElementById('im-propnome').value = S.PROPRIETARIOS.get(id)?.nome||'';
+      document.getElementById('im-proptel').value = S.PROPRIETARIOS.get(id)?.telefone||'';
+      abrirFotos(im.fotos);
     }
   }
   document.getElementById('imovel-modal-overlay').classList.add('open');
@@ -300,14 +358,33 @@ export function openImovelModal(id) {
 export function closeImovelModal() {
   esquecerPergunta();
   document.getElementById('imovel-modal-overlay').classList.remove('open');
-  S.editImovelId = null;
+  S.editImovelId = null; S.fichaImovel++;
 }
 
 export async function saveImovel() {
+  if(S.salvandoImovel) return;
+  S.salvandoImovel = true; const b = document.getElementById('im-salvar'); b.disabled = true;
+  try { await gravarImovel(); } finally { S.salvandoImovel = false; b.disabled = false; }
+}
+// proprietario fica em tabela separada: os outros corretores leem o imovel, mas nao o telefone dele
+async function gravarProprietario(im, nome, telefone) {
+  const antes = S.PROPRIETARIOS.get(im.id);
+  if((antes?.nome||'') === nome && (antes?.telefone||'') === telefone) return true;
+  const { error } = nome || telefone ? await tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, nome: nome||null, telefone: telefone||null }, { onConflict: 'imovel_id' }) : await tabelaProprietarios().delete().eq('imovel_id', im.id);
+  if(error) { console.error('proprietario:', error.message); return false; }
+  if(nome || telefone) S.PROPRIETARIOS.set(im.id, { nome, telefone }); else S.PROPRIETARIOS.delete(im.id);
+  return true;
+}
+async function gravarImovel() {
   let nome = document.getElementById('im-nome').value.trim();
   if(!nome) nome = 'Imóvel sem nome';
   const valor = valorDigitado(document.getElementById('im-valor').value);
   if(valor === undefined) { showToast('Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão','error',5000); document.getElementById('im-valor').focus(); return; }
+  const area = areaDigitada(document.getElementById('im-area').value), link = linkDigitado(document.getElementById('im-link').value);
+  if(area === undefined) { showToast('Não entendi a área. Escreva só os metros, por exemplo 120 ou 1.200,50','error',5000); document.getElementById('im-area').focus(); return; }
+  if(link === undefined) { showToast('O link precisa ser o endereço de um site','error',5000); document.getElementById('im-link').focus(); return; }
+  if(lendoFotos()) { showToast('Espere as fotos terminarem de carregar','info',3000); return; }
+  const propNome = document.getElementById('im-propnome').value.trim(), propTel = document.getElementById('im-proptel').value.trim(), eraEdicao = !!S.editImovelId;
   const now = new Date().toISOString();
   const imOriginal = S.editImovelId ? S.IMOVEIS.find(x=>x.id===S.editImovelId) : null;
   if(S.editImovelId && !podeEditarImovel(imOriginal)) { showToast('❌ Só quem cadastrou este imóvel pode alterá-lo','error'); return; }
@@ -330,23 +407,30 @@ export async function saveImovel() {
     origemProp: document.getElementById('im-origemprop').value.trim(),
     obs: document.getElementById('im-obs').value.trim(),
     mercado: document.getElementById('im-mercado').value,
+    area, link, situacao: document.getElementById('im-situacao').value, fotos: [],
     createdAt: S.editImovelId ? (S.IMOVEIS.find(x=>x.id===S.editImovelId)||{}).createdAt||now : now
   };
-  const originalImoveis=[...S.IMOVEIS];
+  let novas = [];
+  try { ({ caminhos: im.fotos, novas } = await subirFotos(im.id)); }
+  catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Tente de novo.','error',5000); return; }
+  const tirar = fotosTiradas(), originalImoveis=[...S.IMOVEIS];
   if(S.editImovelId) S.IMOVEIS = S.IMOVEIS.map(x=>x.id===S.editImovelId?im:x);
   else S.IMOVEIS.push(im);
   const imErr=await sbSaveImovel(im);
-  if(imErr){ S.IMOVEIS=originalImoveis; showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
+  if(imErr){ S.IMOVEIS=originalImoveis; apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
+  apagarFotos(tirar);
+  const propOk = await gravarProprietario(im, propNome, propTel);
+  if(!propOk) { S.editImovelId = im.id; renderImoveis(); showToast('Imóvel salvo, mas o proprietário não. Toque em Salvar de novo.','error',6000); abrirFotos(im.fotos); guardarFicha('imovel-modal-overlay'); return; }
   closeImovelModal();
   renderImoveis();
-  showToast(S.editImovelId?'Imóvel atualizado!':'Imóvel salvo!','success');
+  showToast(eraEdicao?'Imóvel atualizado!':'Imóvel salvo!','success');
 }
 
 export async function deleteImovel(id) {
   const im = S.IMOVEIS.find(x=>x.id===id);
   showConfirm(
     'Excluir imóvel?',
-    `Tem certeza que deseja excluir "${im?im.nome:'este imóvel'}"? Esta ação não pode ser desfeita.`,
+    `Tem certeza que deseja excluir "${im?im.nome:'este imóvel'}"? Vai para a Lixeira, onde dá para restaurar por 30 dias.`,
     '🏠',
     async () => {
       if(!podeEditarImovel(im)) { showToast('❌ Só quem cadastrou este imóvel pode excluí-lo','error'); return; }
@@ -360,4 +444,4 @@ export async function deleteImovel(id) {
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { parseVal, valorDigitado, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel });
+Object.assign(window, { parseVal, valorDigitado, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel, filtrarSituacao, areaDigitada, linkDigitado });

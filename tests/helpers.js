@@ -59,6 +59,14 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
         if (guardar && m === 'POST' && corpo) (tabelas[tabela] = tabelas[tabela] || []).push(...[].concat(corpo));
         return route.fulfill({ status: m === 'DELETE' ? 204 : 201, contentType: 'application/json', json: Array.isArray(corpo) ? corpo : (corpo ? [corpo] : []) });
       }
+      if (url.pathname.startsWith('/storage/v1/object/')) {   // pasta de fotos falsa
+        const c = url.pathname.replace('/storage/v1/object/', '');
+        if (m === 'GET') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="teal"/></svg>' });
+        const json = (route.request().headers()['content-type'] || '').includes('application/json') ? route.request().postDataJSON() : null;
+        if (c.startsWith('sign/')) return route.fulfill({ status: 200, contentType: 'application/json', json: json.paths.map(p => ({ path: p, error: null, signedURL: `/object/sign/${c.slice(5)}/${p}?token=x` })) });
+        escritas.push({ metodo: m, tabela: 'storage', corpo: json, caminho: c });
+        return route.fulfill({ status: 200, contentType: 'application/json', json: m === 'DELETE' ? [] : { Id: 'x', Key: c } });
+      }
       externas.push('supabase-nao-previsto ' + m + ' ' + url.pathname);
       return route.fulfill({ status: 404, contentType: 'application/json', json: {} });
     }
