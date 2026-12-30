@@ -20,7 +20,7 @@ test('nome completo sem ligar para acento, maiuscula e "da"; nome solto nao avis
 });
 test('editar: avisa so pelo que mudou, nunca pela propria ficha, e deixa salvar mesmo assim', async ({ page }) => {
   const r = await abrir(page), salvar = page.locator('.mf-save', { hasText: 'Salvar' }), patch = () => r.escritas.filter(e => e.tabela === 'clientes' && e.metodo === 'PATCH');
-  await page.evaluate(() => openModal('c2')); await expect(page.locator('#f-nome')).toHaveValue('Caio Souza'); await page.locator('#f-obs').fill('outra'); await salvar.click(); await expect.poll(() => patch().length).toBe(1);
+  await page.evaluate(() => openModal('c2')); await expect(page.locator('#f-nome')).toHaveValue('Caio Souza'); await page.locator('#f-obs').fill('outra'); await salvar.click(); await expect.poll(() => patch().length).toBe(1); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
   await page.evaluate(() => openModal('c2')); await page.locator('#f-tel').fill('48 9999-1234'); await page.locator('#f-email').focus(); await expect(page.locator('#f-repetido')).toContainText('Já existe: Bruna da Silva (mesmo telefone)');
   await salvar.click(); await expect(page.locator('#repetido-overlay')).toHaveClass(/open/); expect(patch().length).toBe(1);
   await page.getByRole('button', { name: /outra pessoa/ }).click(); await expect.poll(() => patch().length).toBe(2);
