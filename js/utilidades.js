@@ -12,6 +12,7 @@ import { doMercado, mercadoDe, noMercado } from './mercado.js';
 import { renderAll } from './clientes.js';
 import { renderCaixa } from './caixa.js';
 import { atualizarLembretes } from './lembretes.js';
+import { renderVisitas } from './agenda.js';
 import { renderLixeira } from './lixeira.js';
 import { textoDorms, textoValor } from './perfil.js';
 
@@ -127,6 +128,7 @@ export function goTo(n){
   if(n==='email'){initEmail();renderReativacao().then(renderCliques);renderSegundo();}
   if(n==='campanhas')renderCampanhas();
   if(n==='conversas')renderCaixa();
+  if(n==='visitas')renderVisitas();
   if(n==='lixeira')renderLixeira();
 }
 export function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebar-overlay').classList.toggle('open');}
@@ -253,9 +255,9 @@ export function exportExcel(tipo) {
     });
   } else if(tipo === 'visitas') {
     filename = 'visitas_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
-    rows.push(['Cliente','Imóvel','Data','Endereço','Observação']);
+    rows.push(['Cliente','Imóvel','Data','Endereço','Observação','Resultado','Observação do resultado']);
     S.VIS.filter(v => noMercado(S.DB.find(c => c.id === v.clienteId))).forEach(v => {
-      rows.push([v.clienteNome||'', v.imovel||'', dataHoraBR(v.data), v.endereco||'', v.obs||'']);
+      rows.push([v.clienteNome||'', v.imovel||'', dataHoraBR(v.data), v.endereco||'', v.obs||'', v.resultado||'', v.resultadoObs||'']);
     });
   }
 
