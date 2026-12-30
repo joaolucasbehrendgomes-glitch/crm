@@ -15,7 +15,7 @@ import { doMercado, mercadoDe, mercadoPadrao, mercadoPeloCanal, noMercado, pinta
 import { valorDigitado } from './imoveis.js';
 import { TIPOS, textoDorms, textoValor } from './perfil.js';
 import { perguntarRepetido } from './repetidos.js';
-import { juntarConversa, renderCaixa, renderConversasDoCliente } from './caixa.js';
+import { juntarConversa, redesenharCaixa, renderCaixa, renderConversasDoCliente } from './caixa.js';
 import { atualizarLembretes, carregarLembretes, formLembrete, renderLembretesDoCliente } from './lembretes.js';
 
 
@@ -239,6 +239,7 @@ export async function initData() {
     S.sbOnline = true;
     S.DB  = (cls||[]).map(fromSB);
     S.VIS = (vis||[]).map(visFromSB);
+    S.clientesLidos = true;
 
     // Migração de status legado: "Ajustes de viabilidade" → "Em Proposta"
     const legacyClients = S.DB.filter(c => c.status === 'Ajustes de viabilidade');
@@ -254,7 +255,7 @@ export async function initData() {
     console.error('initData:', e.message || e);
     showToast('Erro ao carregar dados. Verifique a conexão.', 'error');
   }
-  renderAll(); renderDash(); renderVisitas(); renderDests(); renderCliSel();
+  renderAll(); renderDash(); renderVisitas(); renderDests(); renderCliSel(); redesenharCaixa();
   pintarMercado(); abrirPrimeiro();
   carregarLembretes();
   await loadImoveis();
@@ -619,7 +620,7 @@ async function gravarFicha(procura){
   if(!saveErr) S.relerCliente=null;
   if(saveErr){ showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
   S.DB=S.DB.some(c=>c.id===data.id)?S.DB.map(c=>c.id===data.id?data:c):[...S.DB,data];
-  closeModal();renderAll();renderDash();renderDests();renderCliSel();
+  closeModal();renderAll();renderDash();renderDests();renderCliSel();redesenharCaixa();
   if(S.curLayout==='c') selectClient(data.id);
   if(conversa) return async()=>{   // ja com a ficha destravada
     if(!await juntarConversa(conversa,data.id)) showToast('Cliente salvo, mas a conversa não foi junta. Em Conversas, use "Juntar a um cliente".','error',7000);

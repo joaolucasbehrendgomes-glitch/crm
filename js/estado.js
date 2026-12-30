@@ -22,6 +22,7 @@ S.IMOVEIS = []; // original: linha 2974
 S.DOCUMENTOS = new Map(); // imovel -> quantos documentos
 S.PROPRIETARIOS = new Map(); // imovel -> { nome, telefone }: so os do proprio corretor (ou todos, para o admin)
 S.LEMBRETES = []; S.lembretesFalhou = false;
+S.clientesLidos = false; // a lista de clientes ja veio do banco ao menos uma vez
 S.conversaPendente = null; // conversa que vira cliente quando a ficha for salva
 S.salvandoCliente = false; S.salvandoImovel = false; S.filtroSituacao = ''; S.fichaImovel = 0;
 S.editImovelId = null; // original: linha 2975

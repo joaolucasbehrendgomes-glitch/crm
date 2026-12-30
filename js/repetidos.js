@@ -17,7 +17,7 @@ export function telefones(t) {
     let d = cru.replace(/^0+/, '');
     if (/^0[1-9]/.test(cru) && /^\d{12,13}$/.test(d) && !d.startsWith('595') && !d.startsWith('55')) d = d.slice(2);   // 0 + operadora + DDD
     d = d.replace(/^5950/, '595');
-    d = d.replace(/^550/, '55');   // +55 (048)
+    d = d.replace(/^550(?=\d{10,11}$)/, '55');   // +55 (048)
     if (/^55\d{10,11}$/.test(d)) d = d.slice(2);
     return d.length >= 8 ? { fim: d.slice(-8), ddd: d.length === 10 || d.length === 11 ? d.slice(0, 2) : d.length > 11 ? d.slice(0, -8) : '' } : null;
   }).filter(Boolean);
