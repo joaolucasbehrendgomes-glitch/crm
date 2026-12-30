@@ -89,7 +89,9 @@ export function cancelarResultado(){
 
 // a internet caiu ao guardar e a pessoa desistiu: a tela mostra o que o banco tem, nao o que se supoe
 async function conferirResultado(id){
+  const era=S.VIS.find(v=>v.id===id);
   const { data, error }=await comPrazo(tabelaVisitas().select('resultado,resultado_obs').eq('id', id));
+  if(S.VIS.find(v=>v.id===id)!==era) return;   // guardou de novo enquanto conferia: esta resposta ja esta velha
   if(error || !data?.length){ showToast('Não sei se o resultado foi guardado. Recarregue o CRM para conferir.','error',6000); return; }
   trocarResultado(id, data[0].resultado, data[0].resultado_obs);
 }
@@ -110,7 +112,8 @@ export async function guardarResultado(){
     renderVisitas(); campoVR('guardar')?.focus();
     showToast(error?.prazo?'A internet não respondeu. Toque em Guardar de novo.':'❌ Não consegui guardar o resultado. Tente de novo.','error',5000); return;
   }
-  anotando=null; trocarResultado(a.id, resultado, obs); campoVR('abrir-'+a.id)?.focus();
+  if(anotando===a) anotando=null;
+  trocarResultado(a.id, resultado, obs); campoVR('abrir-'+a.id)?.focus();
   showToast(resultado?'Resultado guardado ✅':'Resultado apagado','success');
 }
 // voltou para a aba: uma visita pode ter passado enquanto isso

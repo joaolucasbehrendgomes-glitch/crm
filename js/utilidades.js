@@ -128,7 +128,7 @@ export function goTo(n){
   if(n==='email'){initEmail();renderReativacao().then(renderCliques);renderSegundo();}
   if(n==='campanhas')renderCampanhas();
   if(n==='conversas')renderCaixa();
-  if(n==='visitas')renderVisitas();
+  if(n==='visitas'&&S.clientesLidos)renderVisitas();
   if(n==='lixeira')renderLixeira();
 }
 export function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebar-overlay').classList.toggle('open');}

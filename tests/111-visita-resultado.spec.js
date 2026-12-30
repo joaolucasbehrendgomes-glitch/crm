@@ -50,6 +50,19 @@ test('sem resposta e a pessoa cancela: a tela mostra o que o banco tem', async (
   await page.route('**/rest/v1/visitas*', x => x.request().method() === 'GET' ? x.fulfill({ status: 200, contentType: 'application/json', json: [{ resultado: 'Gostou', resultado_obs: null }] }) : x.fallback());
   await bt(it(page, 'A'), 'Cancelar').click(); await expect(it(page, 'A').locator('.vr-linha b')).toHaveText('Gostou');
 });
+test('conferencia atrasada nao passa por cima do que foi guardado depois', async ({ page }) => {
+  await abrir(page, [vis('A', -2)]); let ok = false, solta, voltou = false; const espera = new Promise(r => { solta = r; });
+  await so(page, x => x.fulfill(ok ? { status: 200, contentType: 'application/json', json: [{ id: 'A' }] } : { status: 503, contentType: 'application/json', json: {} }));
+  await page.route('**/rest/v1/visitas*', async x => { if (x.request().method() !== 'GET') return x.fallback(); await espera; await x.fulfill({ status: 200, contentType: 'application/json', json: [{ resultado: null, resultado_obs: null }] }); voltou = true; });
+  await bt(it(page, 'A'), 'Anotar resultado').click(); await it(page, 'A').getByLabel('Resultado da visita').selectOption('Gostou'); await bt(it(page, 'A'), 'Guardar').click(); await expect(aviso(page)).toContainText('internet não respondeu'); await bt(it(page, 'A'), 'Cancelar').click(); ok = true;
+  await bt(it(page, 'A'), 'Anotar resultado').click(); await it(page, 'A').getByLabel('Resultado da visita').selectOption('Não gostou'); await bt(it(page, 'A'), 'Guardar').click(); await expect(aviso(page)).toContainText('Resultado guardado'); solta(); await expect.poll(() => voltou).toBe(true); await page.waitForTimeout(300);
+  await expect(it(page, 'A').locator('.vr-linha b')).toHaveText('Não gostou');
+});
+test('resposta de uma visita ja excluida nao fecha o formulario de outra', async ({ page }) => {
+  await abrir(page, [vis('A', -2), vis('B', -3)]); let solta, n = 0, voltou = false; const espera = new Promise(r => { solta = r; }); await so(page, async x => { n++; await espera; await x.fulfill({ status: 200, contentType: 'application/json', json: [{ id: 'A' }] }); voltou = true; });
+  await bt(it(page, 'A'), 'Anotar resultado').click(); await it(page, 'A').getByLabel('Resultado da visita').selectOption('Gostou'); await bt(it(page, 'A'), 'Guardar').click(); await expect.poll(() => n).toBe(1); await page.evaluate(() => { VIS = VIS.filter(v => v.id !== 'A'); renderVisitas(); });
+  await bt(it(page, 'B'), 'Anotar resultado').click(); await it(page, 'B').getByLabel('Observação do resultado').fill('fica aqui'); solta(); await expect.poll(() => voltou).toBe(true); await page.waitForTimeout(300); await expect(it(page, 'B').getByLabel('Observação do resultado')).toHaveValue('fica aqui');
+});
 test('visita que passa com o CRM aberto pede resultado ao entrar na tela', async ({ page }) => {
   await abrir(page, [vis('A', 1)]); await expect(bt(it(page, 'A'), 'Anotar resultado')).toHaveCount(0);
   await page.evaluate(() => { const real = Date.now; Date.now = () => real() + 2 * 3600000; goTo('clientes'); goTo('visitas'); }); await expect(bt(it(page, 'A'), 'Anotar resultado')).toBeVisible();
