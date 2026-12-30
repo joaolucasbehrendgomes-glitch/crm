@@ -20,7 +20,7 @@ export async function carregarLembretes() {
   renderLembretesPainel(); if (S.activeClient) renderLembretesDoCliente(S.activeClient);
 }
 
-const situacao = l => new Date(l.quando) < Date.now() ? '<span class="lem-atraso">atrasado</span>' : l.na_agenda_em ? '📅 no Calendário' : '⏳ esperando o Mac pôr no Calendário';
+const situacao = l => new Date(l.quando) < Date.now() ? '<span class="lem-atraso">atrasado</span>' : l.na_agenda_em ? '📅 no Calendário' : '⏳ ainda não está no Calendário';
 const linha = (l, nome) => `<div class="ait lem-item" data-id="${esc(l.id)}"><div class="ait-info">${nome ? `<button class="lem-nome" data-lem="ficha">${esc(nome)}</button>` : ''}
   <div class="lem-texto">${esc(l.texto)}</div><div class="ait-sub">${dataHoraBR(l.quando)} · ${situacao(l)}</div></div>
   <div class="lem-bts"><button class="btn-primary" data-lem="feito">Feito</button>${nome ? '' : '<button class="btn-secondary" data-lem="mudar">Mudar</button><button class="btn-secondary" data-lem="apagar">Apagar</button>'}</div></div>`;
