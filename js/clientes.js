@@ -602,7 +602,7 @@ function lerProcura(){
 export async function saveClient(mesmoRepetido){
   if(S.salvandoCliente) return;   // dois toques no Salvar nao criam dois clientes
   const procura=lerProcura(); if(!procura) return;
-  if(!S.editId&&mesmoRepetido!==true&&perguntarRepetido()) return;
+  if(mesmoRepetido!==true&&perguntarRepetido()) return;
   S.salvandoCliente=true;
   travarFicha('modal-overlay',true);
   let depois;
