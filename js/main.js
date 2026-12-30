@@ -13,6 +13,7 @@ import './admin.js';
 import './utilidades.js';
 import './caixa.js';
 import './lembretes.js';
+import './propostas.js';
 import './lixeira.js';
 import { fecharRepetido, repetidoAberto } from './repetidos.js';
 import { fecharFotos, fotosAbertas } from './fotos.js';

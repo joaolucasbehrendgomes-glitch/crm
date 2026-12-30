@@ -21,6 +21,7 @@ export const tabelaRespostas = () => _sb.from('email_respostas');
 export const tabelaCampanhas = () => _sb.from('email_campanhas');
 export const tabelaParados = () => _sb.from('email_parados');
 export const tabelaLembretes = () => _sb.from('lembretes');
+export const tabelaPropostas = () => _sb.from('propostas');
 export const tabelaLixeira = () => _sb.from('lixeira');
 export const tabelaProprietarios = () => _sb.from('imovel_proprietarios');
 export const tabelaPareceres = () => _sb.from('conversa_pareceres');

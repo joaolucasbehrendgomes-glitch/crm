@@ -17,6 +17,7 @@ import { TIPOS, textoDorms, textoValor } from './perfil.js';
 import { perguntarRepetido } from './repetidos.js';
 import { juntarConversa, redesenharCaixa, renderCaixa, renderConversasDoCliente } from './caixa.js';
 import { atualizarLembretes, carregarLembretes, formLembrete, renderLembretesDoCliente } from './lembretes.js';
+import { abrirPropostas, formProposta } from './propostas.js';
 
 
 
@@ -454,7 +455,8 @@ export function selectClient(id){
         <div class="icard"><div class="ilbl">Região</div><div class="ival">${c.procuraRegiao||c.local||'—'}</div></div>
       </div>
       ${c.obs?`<div class="obs-card"><div class="obs-lbl">💡 Observação Estratégica</div><div class="obs-txt">"${c.obs}"</div></div>`:''}
-      ${!raw.userId||raw.userId===S.currentUser?.id?`<div class="nota-section"><div class="nota-section-title">⏰ Lembretes</div>${formLembrete(c.id)}</div>
+      ${!raw.userId||raw.userId===S.currentUser?.id?`<div class="nota-section"><div class="nota-section-title">🤝 Propostas</div>${formProposta(c.id)}</div>
+      <div class="nota-section"><div class="nota-section-title">⏰ Lembretes</div>${formLembrete(c.id)}</div>
       <div class="nota-section"><div class="nota-section-title">💬 Conversas</div><div id="conversas-${c.id}"></div></div>`:''}
       <div class="nota-section">
         <div class="nota-section-title">📝 Notas Rápidas</div>
@@ -489,7 +491,7 @@ export function selectClient(id){
         <div class="hist-timeline" id="hist-list-${c.id}"></div>
       </div>
     </div>`;
-  renderLembretesDoCliente(c.id);atualizarLembretes();
+  abrirPropostas(c.id);renderLembretesDoCliente(c.id);atualizarLembretes();
   renderConversasDoCliente(c.id);
   renderNotes(c.id);
   renderInteractions(c.id);

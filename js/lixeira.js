@@ -8,9 +8,9 @@ import { renderImoveis } from './imoveis.js';
 
 const el = id => document.getElementById(id), DIAS = 30;
 const vazio = t => `<div class="cx-vazio">${t}</div>`;
-const ORDEM = ['clientes', 'imoveis', 'visitas', 'lembretes', 'notas', 'interacoes', 'imovel_proprietarios', 'imovel_documentos'];
-const TIPO = { clientes: '👤 Cliente', imoveis: '🏠 Imóvel', visitas: '📅 Visita', lembretes: '⏰ Lembrete', notas: '📝 Nota', interacoes: '📋 Histórico', imovel_proprietarios: 'Proprietário', imovel_documentos: '📎 Documento' };
-const JUNTO = { notas: ['nota', 'notas'], interacoes: ['registro do histórico', 'registros do histórico'], lembretes: ['lembrete', 'lembretes'], visitas: ['visita', 'visitas'], clientes: ['cliente', 'clientes'], imoveis: ['imóvel', 'imóveis'], imovel_documentos: ['documento', 'documentos'] };
+const ORDEM = ['clientes', 'imoveis', 'visitas', 'lembretes', 'notas', 'interacoes', 'imovel_proprietarios', 'imovel_documentos', 'propostas'];
+const TIPO = { clientes: '👤 Cliente', imoveis: '🏠 Imóvel', visitas: '📅 Visita', lembretes: '⏰ Lembrete', notas: '📝 Nota', interacoes: '📋 Histórico', imovel_proprietarios: 'Proprietário', imovel_documentos: '📎 Documento', propostas: '🤝 Proposta' };
+const JUNTO = { notas: ['nota', 'notas'], interacoes: ['registro do histórico', 'registros do histórico'], lembretes: ['lembrete', 'lembretes'], visitas: ['visita', 'visitas'], clientes: ['cliente', 'clientes'], imoveis: ['imóvel', 'imóveis'], imovel_documentos: ['documento', 'documentos'], propostas: ['proposta', 'propostas'] };
 let pedido = 0;
 
 // o que foi apagado de uma vez aparece numa linha so: o cliente com as notas dele
@@ -27,6 +27,7 @@ function titulo(l) {
   const dono = S.DB.find(c => c.id === l.cliente_id)?.nome;
   if (l.tabela === 'visitas') return l.cliente_nome || 'Visita';
   if (['notas', 'interacoes', 'lembretes'].includes(l.tabela)) return String(l.texto || l.nota || 'sem texto').slice(0, 120) + (dono ? ` (${dono})` : '');
+  if (l.tabela === 'propostas') return (l.imovel || 'Proposta') + (dono ? ` (${dono})` : '');
   return l.nome || 'Sem nome';
 }
 const falta = l => { const d = DIAS - Math.floor((Date.now() - new Date(l.excluido_em)) / 86400000); return d > 1 ? `some em ${d} dias` : d === 1 ? 'some em 1 dia' : 'pode sumir a qualquer momento'; };
@@ -34,7 +35,7 @@ const falta = l => { const d = DIAS - Math.floor((Date.now() - new Date(l.exclui
 export async function renderLixeira() {
   const meu = ++pedido, alvo = el('lx-lista'), eu = S.currentUser?.id; let l = [];
   for (;;) {
-    const { data, error } = await tabelaLixeira().select('id,lote,user_id,tabela,excluido_em,nome:dados->>nome,cliente_nome:dados->>cliente_nome,cliente_id:dados->>cliente_id,texto:dados->>texto,nota:dados->>nota')
+    const { data, error } = await tabelaLixeira().select('id,lote,user_id,tabela,excluido_em,nome:dados->>nome,cliente_nome:dados->>cliente_nome,cliente_id:dados->>cliente_id,texto:dados->>texto,nota:dados->>nota,imovel:dados->>imovel')
       .or(`user_id.eq.${eu},excluido_por.eq.${eu}`).order('excluido_em', { ascending: false }).order('id').range(l.length, l.length + 999);
     if (meu !== pedido) return;
     if (error) { console.error('lixeira:', error.message); alvo.innerHTML = vazio('Não consegui abrir a lixeira. Tente de novo.'); return; }
