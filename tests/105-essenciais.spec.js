@@ -18,7 +18,7 @@ const devolver = (page, rota) => page.route(rota, x => ['DELETE', 'PATCH'].inclu
 // ---------- 1. conversas
 test('conversas: separa as abas, ignora as de outro corretor e mostra as mensagens como texto', async ({ page }) => {
   const r = await abrir(page, { conversas: [conv('a', { contato_nome: XSS }), conv('b', { cliente_id: 'c1' }), conv('c', { recusada_em: '2026-12-28T10:00:00Z' }), conv('d', { user_id: OUTRO })], mensagens: [msg(0, 'a', { texto: XSS }), msg(1), msg(2, 'a', { texto: null })] }, 'conversas');
-  await expect(page.locator('#cx-abas')).toHaveText('Para decidir (1)Já são clientes (1)Recusadas (1)'); await page.getByRole('button', { name: 'Ver mensagens' }).click();
+  await expect(page.locator('#cx-abas')).toHaveText('Possíveis clientes (1)Já são clientes (1)Não aprovadas (1)'); await page.getByRole('button', { name: 'Ver mensagens' }).click();
   await expect(page.locator('.cx-msg')).toHaveCount(3); await expect(page.locator('.cx-msgs')).toContainText('Atendimento (IA)'); await expect(page.locator('.cx-msgs')).toContainText('sem texto'); await expect(page.locator('#cx-lista img')).toHaveCount(0); expect(await page.evaluate(() => window.furou)).toBeUndefined();
   for (const l of r.leituras.filter(l => l.tabela === 'mensagens' && /texto/.test(l.query))) expect(decodeURIComponent(l.query)).toMatch(new RegExp(`conversa_id=eq.a.*user_id=eq.${EU}`));
   await page.getByRole('button', { name: 'Fechar mensagens' }).click(); await expect(page.locator('.cx-msg')).toHaveCount(0);
@@ -28,26 +28,26 @@ test('conversas: mais de 50 mensagens vem em partes, em ordem e sem repetir', as
   await expect(page.locator('.cx-msg')).toHaveCount(50); await expect(page.locator('.cx-msg').last()).toContainText('inventada 0'); await page.locator('.cx-antes').click(); await expect(page.locator('.cx-msg')).toHaveCount(70); await expect(page.locator('.cx-antes')).toHaveCount(0); await expect(page.locator('.cx-msg').first()).toContainText('inventada 69');
 });
 test('aceitar: abre a ficha preenchida, nada e gravado antes do Salvar, e depois liga a conversa', async ({ page }) => {
-  const r = await abrir(page, { conversas: [conv('a', { contato_nome: 'Zeca Inventado', contato_telefone: '5547988887777' })], conversa_resumos: [{ conversa_id: 'a', resumo: 'Quer casa' }] }, 'conversas'); await page.getByRole('button', { name: 'Virar cliente' }).click();
+  const r = await abrir(page, { conversas: [conv('a', { contato_nome: 'Zeca Inventado', contato_telefone: '5547988887777' })], conversa_resumos: [{ conversa_id: 'a', resumo: 'Quer casa' }] }, 'conversas'); await page.getByRole('button', { name: 'Aprovar como lead' }).click();
   await expect(page.locator('#f-nome')).toHaveValue('Zeca Inventado'); await expect(page.locator('#f-origem')).toHaveValue('WhatsApp 47'); await expect(page.locator('#f-obs')).toHaveValue('Resumo da conversa: Quer casa'); expect(r.escritas.filter(e => e.tabela !== 'log_atividades')).toEqual([]);
   await page.locator('.mf-save', { hasText: 'Salvar' }).click(); await expect.poll(() => rpc(r, 'vincular_cliente').length).toBe(1); const c = gravou(r, 'clientes')[0]; expect(c).toMatchObject({ nome: 'Zeca Inventado', telefone: '5547988887777', origem: 'WhatsApp 47', contatos: ['WhatsApp / Mensagem'] }); expect(rpc(r, 'vincular_cliente')[0]).toEqual({ p_conversa_id: 'a', p_cliente_id: c.id });
 });
 test('aceitar e desistir: sai sem pergunta, e o proximo cliente novo nao leva a conversa', async ({ page }) => {
-  const r = await abrir(page, { conversas: [conv('a')] }, 'conversas'); await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.keyboard.press('Escape'); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
+  const r = await abrir(page, { conversas: [conv('a')] }, 'conversas'); await page.getByRole('button', { name: 'Aprovar como lead' }).click(); await page.keyboard.press('Escape'); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
   await page.evaluate(() => { openModal(); document.getElementById('f-nome').value = 'Outra Pessoa'; return saveClient(); }); expect(gravou(r, 'clientes')).toHaveLength(1); expect(rpc(r, 'vincular_cliente')).toEqual([]);
 });
 test('canal do Paraguai vai com a origem e o mercado certos', async ({ page }) => {
-  await abrir(page, { conversas: [conv('a', { canal: 'instagram', mercado: 'Paraguai', contato_nome: null })] }, 'conversas'); await page.getByRole('button', { name: 'Virar cliente' }).click(); await expect(page.locator('#f-origem')).toHaveValue('Instagram @joaolucasparaguay'); await expect(page.locator('#f-mercado')).toHaveValue('Paraguai');
+  await abrir(page, { conversas: [conv('a', { canal: 'instagram', mercado: 'Paraguai', contato_nome: null })] }, 'conversas'); await page.getByRole('button', { name: 'Aprovar como lead' }).click(); await expect(page.locator('#f-origem')).toHaveValue('Instagram @joaolucasparaguay'); await expect(page.locator('#f-mercado')).toHaveValue('Paraguai');
 });
 test('juntar, recusar, voltar e separar chamam o banco certo; erro nao finge que deu certo', async ({ page }) => {
   const t = { conversas: [conv('a', { contato_telefone: '5548999991234' })] }, r = await abrir(page, t, 'conversas');
   await expect(page.locator('.cx-parecido')).toContainText('Bruna Teste'); await page.getByRole('button', { name: 'Juntar a um cliente' }).click(); await page.locator('.cx-busca input').fill('brun'); await page.locator('.cx-achados button').click(); await expect.poll(() => rpc(r, 'vincular_cliente')).toEqual([{ p_conversa_id: 'a', p_cliente_id: 'c1' }]);
-  await page.getByRole('button', { name: 'Recusar', exact: true }).click(); await expect.poll(() => rpc(r, 'decidir_conversa')).toEqual([{ p_conversa_id: 'a', p_acao: 'recusar' }]);
+  await page.getByRole('button', { name: 'Não aprovar', exact: true }).click(); await expect.poll(() => rpc(r, 'decidir_conversa')).toEqual([{ p_conversa_id: 'a', p_acao: 'recusar' }]);
   t.conversas[0] = conv('a', { recusada_em: '2026-12-28T10:00:00Z' }); await page.evaluate(() => goTo('conversas')); await page.locator('[data-aba=recusadas]').click(); await page.getByRole('button', { name: 'Voltar para decidir' }).click(); await expect.poll(() => rpc(r, 'decidir_conversa').at(-1).p_acao).toBe('reabrir');
   t.conversas[0] = conv('a', { cliente_id: 'c1' }); await page.evaluate(() => goTo('conversas')); await page.locator('[data-aba=clientes]').click(); await falhar(page, '**/rpc/decidir_conversa'); const b = page.getByRole('button', { name: 'Separar do cliente' }); await b.click(); await expect(page.locator('#toast')).toContainText('Não consegui'); await expect(b).toBeEnabled();
 });
 test('cliente salvo mas conversa nao ligada: avisa e nao perde o cliente', async ({ page }) => {
-  const r = await abrir(page, { conversas: [conv('a')] }, 'conversas'); await falhar(page, '**/rpc/vincular_cliente'); await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.evaluate(() => saveClient()); await expect(page.locator('#toast')).toContainText('Cliente salvo, mas'); expect(gravou(r, 'clientes')).toHaveLength(1); expect(await page.evaluate(() => DB.length)).toBe(2);
+  const r = await abrir(page, { conversas: [conv('a')] }, 'conversas'); await falhar(page, '**/rpc/vincular_cliente'); await page.getByRole('button', { name: 'Aprovar como lead' }).click(); await page.evaluate(() => saveClient()); await expect(page.locator('#toast')).toContainText('Cliente salvo, mas'); expect(gravou(r, 'clientes')).toHaveLength(1); expect(await page.evaluate(() => DB.length)).toBe(2);
 });
 test('recusada some do painel; ficha do cliente mostra as conversas dele', async ({ page }) => {
   await abrir(page, { conversas: [conv('a', { recusada_em: '2026-12-28T10:00:00Z' }), conv('b', { cliente_id: 'c1' })], mensagens: [msg(0, 'b')] }, 'dashboard'); await expect(page.locator('#dash-conversas')).toContainText('Nenhuma conversa');
@@ -134,7 +134,7 @@ test('repetido: avisa ao sair do campo e para no Salvar; voltar, abrir o existen
   await page.evaluate(() => { openModal(); document.getElementById('f-nome').value = 'bruna teste'; saveClient(); }); await page.locator('#repetido-salvar').click(); await expect.poll(() => gravou(r, 'clientes').length).toBe(1);
 });
 test('repetido vindo de conversa: junta ao existente sem criar cliente; editar nao pergunta', async ({ page }) => {
-  const r = await abrir(page, { conversas: [conv('a', { contato_nome: 'Bruna Teste' })] }, 'conversas'); await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.evaluate(() => saveClient()); await page.getByRole('button', { name: 'Juntar a este' }).click(); await expect.poll(() => rpc(r, 'vincular_cliente')).toEqual([{ p_conversa_id: 'a', p_cliente_id: 'c1' }]); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(gravou(r, 'clientes')).toEqual([]);
+  const r = await abrir(page, { conversas: [conv('a', { contato_nome: 'Bruna Teste' })] }, 'conversas'); await page.getByRole('button', { name: 'Aprovar como lead' }).click(); await page.evaluate(() => saveClient()); await page.getByRole('button', { name: 'Juntar a este' }).click(); await expect.poll(() => rpc(r, 'vincular_cliente')).toEqual([{ p_conversa_id: 'a', p_cliente_id: 'c1' }]); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(gravou(r, 'clientes')).toEqual([]);
   await page.evaluate(() => { openModal('c1'); return saveClient(); }); await expect(page.locator('#repetido-overlay')).not.toHaveClass(/open/); expect(gravou(r, 'clientes')).toHaveLength(1);
 });
 test('dois toques no Salvar criam um cliente so', async ({ page }) => {

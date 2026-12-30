@@ -27,7 +27,7 @@ test('editar o que ja foi apagado em outro aparelho avisa, e a ficha continua ab
 });
 test('juntar a este: pergunta antes de largar o que foi digitado', async ({ page }) => {
   const r = await abrir(page, { clientes: [cli('c1', 'Bruna Teste', { telefone: '48999991234' })], conversas: [{ id: 'v1', user_id: EU, canal: 'whatsapp', contato_nome: 'Bru', contato_telefone: '5548999991234', mercado: 'Brasil', created_at: '2026-12-01T10:00:00Z', ultima_mensagem_em: '2026-12-01T10:00:00Z' }] }, 'conversas');
-  await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.locator('#f-obs').fill('digitei isto'); await page.evaluate(() => saveClient()); await page.locator('#repetido-lista button').click(); await expect(page.locator('#sair-overlay')).toHaveClass(/open/); expect(r.escritas).toEqual([]); await page.locator('#sair-ficar').click(); await expect(page.locator('#f-obs')).toHaveValue('digitei isto');
+  await page.getByRole('button', { name: 'Aprovar como lead' }).click(); await page.locator('#f-obs').fill('digitei isto'); await page.evaluate(() => saveClient()); await page.locator('#repetido-lista button').click(); await expect(page.locator('#sair-overlay')).toHaveClass(/open/); expect(r.escritas).toEqual([]); await page.locator('#sair-ficar').click(); await expect(page.locator('#f-obs')).toHaveValue('digitei isto');
   await page.evaluate(() => saveClient()); await page.locator('#repetido-lista button').click(); await page.locator('#sair-sim').click(); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(r.escritas.map(e => e.corpo)).toEqual([{ p_conversa_id: 'v1', p_cliente_id: 'c1' }]);
 });
 test('compativeis: so o tipo ja basta; muito fora do valor nao aparece', async ({ page }) => {
@@ -49,7 +49,7 @@ test('telefone com (0) e do Paraguai com 0 contam como o mesmo', async ({ page }
 });
 test('recusada que escreve de novo aparece marcada', async ({ page }) => {
   const v = (id, x) => ({ id, user_id: EU, canal: 'whatsapp', contato_nome: id, mercado: 'Brasil', recusada_em: '2026-12-02T10:00:00Z', created_at: '2026-12-01T10:00:00Z', ...x }); await abrir(page, { conversas: [v('v1', { ultima_mensagem_em: '2026-12-03T10:00:00Z' }), v('v2', { ultima_mensagem_em: '2026-12-01T10:00:00Z' })] }, 'conversas');
-  await page.getByRole('button', { name: /Recusadas \(2\) 🔔/ }).click(); await expect(page.locator('.cx-item').filter({ hasText: 'depois da recusa' })).toHaveCount(1);
+  await page.getByRole('button', { name: /Não aprovadas \(2\) 🔔/ }).click(); await expect(page.locator('.cx-item').filter({ hasText: 'Escreveu depois' })).toHaveCount(1);
 });
 test('imoveis abertos logo no inicio ja trazem o proprietario', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pwa_dismissed', '1')); await preparar(page, { tabelas: { clientes: [cli('c1', 'Bruna')], imoveis: [imo('A')], imovel_proprietarios: [{ imovel_id: 'A', nome: 'Dono Teste', telefone: '48999990000' }] } }); await page.route('**/rest/v1/imovel_proprietarios*', async x => { await new Promise(s => setTimeout(s, 700)); return x.fallback(); });
@@ -69,7 +69,7 @@ test('lembrete criado durante uma releitura aparece uma vez so', async ({ page }
   await page.evaluate(() => abrirFicha('c1')); await page.locator('#lem-quando-c1').fill('2030-06-01T10:00'); await page.locator('#lem-salvar-c1').click(); await expect.poll(() => t.lembretes.length).toBe(1); await page.evaluate(async () => (await import('./js/lembretes.js')).carregarLembretes()); await expect(page.locator('#lembretes-c1 .lem-item')).toHaveCount(1); solta(); await expect(page.locator('#toast')).toContainText('Lembrete para'); await expect(page.locator('#lembretes-c1 .lem-item')).toHaveCount(1);
 });
 test('ligar a conversa demora: a proxima ficha ja abre livre', async ({ page }) => {
-  await abrir(page, { conversas: [{ id: 'v1', user_id: EU, canal: 'whatsapp', contato_nome: 'Bru', mercado: 'Brasil', created_at: '2026-12-01T10:00:00Z', ultima_mensagem_em: '2026-12-01T10:00:00Z' }] }, 'conversas'); await page.route('**/rpc/vincular_cliente', () => {}); await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.evaluate(() => { saveClient(); }); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
+  await abrir(page, { conversas: [{ id: 'v1', user_id: EU, canal: 'whatsapp', contato_nome: 'Bru', mercado: 'Brasil', created_at: '2026-12-01T10:00:00Z', ultima_mensagem_em: '2026-12-01T10:00:00Z' }] }, 'conversas'); await page.route('**/rpc/vincular_cliente', () => {}); await page.getByRole('button', { name: 'Aprovar como lead' }).click(); await page.evaluate(() => { saveClient(); }); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
   await page.evaluate(() => openModal()); await page.locator('#f-nome').click({ timeout: 3000 }); await page.keyboard.press('Escape'); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/);
 });
 // banco falso que guarda de verdade; a resposta pode se perder depois de gravar

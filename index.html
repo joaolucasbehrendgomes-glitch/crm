@@ -758,6 +758,7 @@ button,a,select,label,.nav-item,.litem,.kcard,.fchip,.chip,.lchip{touch-action:m
 /* ===== ESSENCIAIS: conversas, lembretes, lixeira, fotos, repetido ===== */
 .cx-vazio{color:var(--text3);font-size:13px;padding:20px;text-align:center}
 .cx-item{align-items:flex-start}.cx-resumo{white-space:pre-wrap;margin-top:4px;overflow-wrap:anywhere}
+.cx-parecer{font-size:13px;font-weight:600;margin-top:6px;color:var(--text2)}.cx-parecer.sim{color:var(--green)}.cx-motivo{margin-top:2px}
 .cx-bts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .cx-parecido{font-size:12px;color:var(--amber);margin-top:6px}.cx-busca{margin-top:8px}.cx-achados{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .cx-msgs{max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px;background:var(--bg3);border-radius:10px}
@@ -1097,7 +1098,8 @@ button.fchip,button.lem-nome{font-family:inherit}
     <!-- VIEW: CONVERSAS -->
     <div class="view" id="view-conversas" style="overflow-y:auto">
       <div class="dash-scroll">
-        <div class="section-title">Conversas do <span>WhatsApp e Instagram</span></div>
+        <div class="section-title">Possíveis clientes <span>WhatsApp, Instagram e e-mail</span></div>
+        <div class="ait-sub" style="margin:-4px 0 12px">O parecer é da IA e pode errar. Só vira cliente quem você aprovar.</div>
         <div class="filter-chips" id="cx-abas" style="margin:0 0 12px"></div>
         <div class="atacar-list" id="cx-lista"></div>
       </div>

@@ -2,7 +2,7 @@
 import { S } from './estado.js';
 import { _sb } from './config.js';
 import { esc, semAcento, showToast } from './utilidades.js';
-import { tabelaConversas, tabelaMensagens, tabelaResumos } from './tabelas.js';
+import { tabelaConversas, tabelaMensagens, tabelaPareceres, tabelaResumos } from './tabelas.js';
 import { doMercado, noMercado } from './mercado.js';
 import { numeros, porOrigem, duracao, PERIODO_DIAS } from './numeros.js';
 
@@ -41,6 +41,8 @@ export async function renderConversas() {
   // os resumos dependem da migracao no banco; sem ela o resto do painel continua
   try { resumos = await lerTudo(() => tabelaResumos().select('conversa_id,resumo,qualificado').order('conversa_id')); }
   catch (e) { console.error('resumos:', e.message); semResumos = true; }
+  let pareceres = [];
+  try { pareceres = await lerTudo(() => tabelaPareceres().select('conversa_id,resumo,cara_de_cliente').order('conversa_id')); } catch (e) { console.error('pareceres:', e.message); }
   if (meu !== pedido) return;
 
   // o admin le tudo; o painel e do proprio usuario
@@ -59,7 +61,7 @@ export async function renderConversas() {
   document.getElementById('dash-origens').innerHTML = porOrigem(doMercado(S.DB).filter(c => !eu || !c.userId || c.userId === eu))
     .map(([o, q]) => `<div class="conv-item"><div class="conv-val">${q}</div><div class="conv-lbl">${esc(o)}</div></div>`).join('');
 
-  const porId = new Map(resumos.map(r => [r.conversa_id, r]));
+  const porId = new Map(resumos.map(r => [r.conversa_id, r])), opiniao = new Map(pareceres.map(p => [p.conversa_id, p]));
   const todas = minhas.filter(c => !c.recusada_em && (porId.has(c.id) || !c.cliente_id)).sort((a, b) => !!a.cliente_id - !!b.cliente_id);   // sem cliente primeiro
   // o painel se redesenha sozinho: guarda o que o corretor estava digitando
   const digitado = new Map([...elLista.querySelectorAll('.conversa-busca')].filter(i => i.value || i === document.activeElement)
@@ -69,8 +71,8 @@ export async function renderConversas() {
   if (!lista.length) { elLista.innerHTML = vazio('Nenhuma conversa esperando'); return; }
   elLista.innerHTML = lista.map(c => {
     const r = porId.get(c.id), cli = porCliente.get(c.cliente_id);
-    return `<div class="ait conversa-item" data-id="${esc(c.id)}"><div class="ait-info"><div class="ait-name">${esc(cli?.nome || c.contato_nome || 'Sem nome')} · ${esc(c.canal)}${r?.qualificado ? ' · ✅ qualificado' : ''}</div>
-      <div class="ait-sub" style="white-space:pre-wrap">${esc(r?.resumo || 'Sem resumo ainda')}</div>
+    return `<div class="ait conversa-item" data-id="${esc(c.id)}"><div class="ait-info"><div class="ait-name">${esc(cli?.nome || c.contato_nome || 'Sem nome')} · ${esc(c.canal)}${r?.qualificado ? ' · ✅ qualificado' : ''}${opiniao.get(c.id)?.cara_de_cliente ? ' · tem cara de cliente' : ''}</div>
+      <div class="ait-sub" style="white-space:pre-wrap">${esc(opiniao.get(c.id)?.resumo || r?.resumo || 'Sem resumo ainda')}</div>
       ${c.cliente_id ? '' : '<input class="conversa-busca" placeholder="Ligar a um cliente: nome ou telefone" style="width:100%;margin-top:6px"><div class="conversa-achados"></div>'}</div></div>`;
   }).join('') + (todas.length > lista.length ? `<button class="exp-btn blue conversa-mais">Mostrar mais (${todas.length - lista.length})</button>` : '');
   const mais = elLista.querySelector('.conversa-mais');
