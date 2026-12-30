@@ -71,8 +71,8 @@ export async function renderConversas() {
   if (!lista.length) { elLista.innerHTML = vazio('Nenhuma conversa esperando'); return; }
   elLista.innerHTML = lista.map(c => {
     const r = porId.get(c.id), cli = porCliente.get(c.cliente_id);
-    return `<div class="ait conversa-item" data-id="${esc(c.id)}"><div class="ait-info"><div class="ait-name">${esc(cli?.nome || c.contato_nome || 'Sem nome')} · ${esc(c.canal)}${r?.qualificado ? ' · ✅ qualificado' : ''}${opiniao.get(c.id)?.cara_de_cliente ? ' · tem cara de cliente' : ''}</div>
-      <div class="ait-sub" style="white-space:pre-wrap">${esc(opiniao.get(c.id)?.resumo || r?.resumo || 'Sem resumo ainda')}</div>
+    return `<div class="ait conversa-item" data-id="${esc(c.id)}"><div class="ait-info"><div class="ait-name">${esc(cli?.nome || c.contato_nome || 'Sem nome')} · ${esc(c.canal)}${r?.qualificado ? ' · ✅ qualificado' : ''}${!c.cliente_id && opiniao.get(c.id)?.cara_de_cliente ? ' · tem cara de cliente' : ''}</div>
+      <div class="ait-sub" style="white-space:pre-wrap">${esc((c.cliente_id ? r?.resumo || opiniao.get(c.id)?.resumo : opiniao.get(c.id)?.resumo || r?.resumo) || 'Sem resumo ainda')}</div>
       ${c.cliente_id ? '' : '<input class="conversa-busca" placeholder="Ligar a um cliente: nome ou telefone" style="width:100%;margin-top:6px"><div class="conversa-achados"></div>'}</div></div>`;
   }).join('') + (todas.length > lista.length ? `<button class="exp-btn blue conversa-mais">Mostrar mais (${todas.length - lista.length})</button>` : '');
   const mais = elLista.querySelector('.conversa-mais');
