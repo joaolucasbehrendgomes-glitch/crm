@@ -60,5 +60,25 @@ test('Lixeira mostra a proposta com o imovel e o cliente', async ({ page }) => {
 test('no iPhone o formulario cabe na tela', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await abrir(page, [pro('p1', { imovel: 'A'.repeat(200) })]); await expect(itens(page)).toBeVisible();
   for (const l of [c(page, 'form'), itens(page)]) await expect.poll(async () => { const b = await l.boundingBox(); return b.x >= 0 && b.x + b.width <= 390; }).toBe(true);
-  expect(await page.evaluate(() => [...document.querySelectorAll('#pro-form-c1 .fi,#pro-form-c1 button')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.width > 100; }))).toBe(true);
+  expect(await page.evaluate(() => [...document.querySelectorAll('#pro-form-c1 .fi,#pro-form-c1 button')].filter(e => !e.hidden).every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.width > 100; }))).toBe(true);
+});
+test('celular: restaurar na Lixeira com a ficha aberta traz a proposta de volta para a tela', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); const r = await abrir(page, [pro('p1')]); await expect(itens(page)).toHaveCount(1); await so(page, 'DELETE', x => { r.t.propostas.length = 0; return x.fulfill({ status: 200, contentType: 'application/json', json: [{ id: 'p1' }] }); });
+  await itens(page).getByRole('button', { name: 'Apagar' }).click(); await expect(itens(page)).toHaveCount(0); r.t.lixeira = [{ id: 'x', lote: '1', user_id: EU, tabela: 'propostas', excluido_em: new Date().toISOString(), imovel: 'Casa p1', cliente_id: 'c1' }];
+  await page.evaluate(() => goTo('lixeira')); r.t.propostas.push(pro('p1')); await page.locator('.lx-item button').click(); await expect(page.locator('#toast')).toContainText('Restaurado'); await page.evaluate(() => goTo('clientes')); await expect(itens(page)).toHaveCount(1);
+});
+test('reabrir a mesma ficha antes da resposta: a proposta guardada aparece', async ({ page }) => {
+  const r = await abrir(page); let solta; const espera = new Promise(k => solta = k); await so(page, 'POST', async x => { const l = [].concat(x.request().postDataJSON())[0]; await espera; r.t.propostas.push({ ...l, created_at: '2026-12-30T10:00:00Z' }); return x.fulfill({ status: 201, contentType: 'application/json', json: [l] }); });
+  await c(page, 'imovel').fill('X'); await c(page, 'valor').fill('500.000'); await c(page, 'salvar').click(); await page.evaluate(() => abrirFicha('c1')); await expect(page.locator('#propostas-c1')).toContainText('Nenhuma'); solta(); await expect(itens(page)).toHaveCount(1);
+});
+test('Mudar tem como desistir, e a proposta nova nao grava por cima da antiga', async ({ page }) => {
+  const r = await abrir(page, [pro('p1')]); await expect(c(page, 'desistir')).toBeHidden(); await itens(page).getByRole('button', { name: 'Mudar' }).click(); await c(page, 'desistir').click(); await expect(c(page, 'desistir')).toBeHidden(); await expect(c(page, 'valor')).toHaveValue('');
+  await c(page, 'imovel').fill('Nova'); await c(page, 'valor').fill('500.000'); await c(page, 'salvar').click(); await expect(itens(page)).toHaveCount(2); expect(escr(r, 'PATCH')).toEqual([]); expect(escr(r, 'POST').length).toBe(1);
+});
+test('apagar com a resposta perdida: diz que a internet nao respondeu e le de novo', async ({ page }) => {
+  const r = await abrir(page, [pro('p1')]); await expect(itens(page)).toHaveCount(1); await so(page, 'DELETE', x => { r.t.propostas.length = 0; return x.abort(); }); await itens(page).getByRole('button', { name: 'Apagar' }).click(); await expect(page.locator('#toast')).toContainText('não respondeu', { timeout: 15000 }); await expect(itens(page)).toHaveCount(0);
+});
+test('centavos certos e ficha esvaziada no meio da gravacao', async ({ page }) => {
+  await abrir(page); const erros = []; page.on('pageerror', e => erros.push(e.message)); await c(page, 'valor').fill('4.669.672,50'); await c(page, 'pct').fill('3'); await expect(c(page, 'com')).toHaveValue('140.090,18');
+  let solta; const espera = new Promise(k => solta = k); await so(page, 'POST', async x => { await espera; return x.fulfill({ status: 201, contentType: 'application/json', json: [{ id: 'x' }] }); }); await c(page, 'imovel').fill('X'); await c(page, 'salvar').click(); await page.evaluate(() => { document.getElementById('pro-form-c1').remove(); }); solta(); await expect(page.locator('#toast')).toContainText('guardada'); await page.waitForTimeout(200); expect(erros).toEqual([]);
 });

@@ -10,7 +10,7 @@ const SITUACOES = ['Em análise', 'Aceita', 'Recusada', 'Cancelada'], CAMPOS = '
 // a ficha aberta: a lista dela, o que esta sendo mudado, o id da proposta nova (o mesmo ao repetir) e quem manda na comissao ('pct' ou 'com')
 let ficha = {}, pedido = 0;
 const campo = k => document.getElementById(`pro-${k}-${ficha.id}`);
-const cent = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const parte = (v, p) => Math.round(Math.round(v * 100) * Math.round(p * 100) / 10000) / 100;   // p% de v, em centavos inteiros
 const num = v => v.toLocaleString('pt-BR', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pctBR = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
 const noParaguai = () => mercadoDe(S.DB.find(c => c.id === ficha.id)) === 'Paraguai';
@@ -28,7 +28,7 @@ export function formProposta(id) {
     <label>Comissão em dinheiro<input class="fi" id="pro-com-${id}" maxlength="60" placeholder="51.000" autocomplete="off"></label>
     <label>Situação<select class="fi" id="pro-sit-${id}">${SITUACOES.map(s => `<option>${s}</option>`).join('')}</select></label>
     <label>Data<input class="fi" type="date" id="pro-data-${id}"></label>
-    <button class="btn-primary" id="pro-salvar-${id}">Guardar proposta</button><div class="ait-sub pro-largo" id="pro-conta-${id}" aria-live="polite"></div>
+    <button class="btn-primary" id="pro-salvar-${id}">Guardar proposta</button><button class="btn-secondary" id="pro-desistir-${id}" hidden>Desistir da mudança</button><div class="ait-sub pro-largo" id="pro-conta-${id}" aria-live="polite"></div>
   </div><div id="propostas-${id}"></div>`;
 }
 
@@ -38,10 +38,12 @@ export function abrirPropostas(id) {
   limpar(); desenhar();
   campo('pct').oninput = () => { ficha.manda = campo('pct').value.trim() ? 'pct' : null; if (!ficha.manda) campo('com').value = ''; conta(); };
   campo('com').oninput = () => { ficha.manda = campo('com').value.trim() ? 'com' : null; campo('pct').value = ''; conta(); };
-  campo('valor').oninput = conta; campo('salvar').onclick = salvar;
+  campo('valor').oninput = conta; campo('salvar').onclick = salvar; campo('desistir').onclick = () => { if (!campo('salvar').disabled) limpar(); };
   document.getElementById('propostas-' + id).onclick = tocar;
   ler();
 }
+// restaurou na Lixeira, ou a resposta chegou depois de a ficha ser reaberta: a lista na tela pode estar velha
+export function relerPropostas(id = ficha.id) { if (id && id === ficha.id && campo('form')) ler(); }
 async function ler() {
   const meu = ++pedido, id = ficha.id;
   const { data, error } = await comPrazo(tabelaPropostas().select(CAMPOS).eq('cliente_id', id).order('data', { ascending: false }).order('created_at', { ascending: false }));
@@ -59,13 +61,13 @@ function desenhar() {
 // se foi escrito o %, o dinheiro acompanha o preco; se foi escrito o dinheiro, ele fica e o % aparece so como conta
 function conta() {
   const v = valorDigitado(campo('valor').value), alvo = campo('conta'); alvo.textContent = '';
-  if (ficha.manda === 'pct') { const p = lerPct(campo('pct').value); campo('com').value = v && p !== undefined ? num(cent(v * p / 100)) : ''; }
+  if (ficha.manda === 'pct') { const p = lerPct(campo('pct').value); campo('com').value = v && p !== undefined ? num(parte(v, p)) : ''; }
   else if (ficha.manda === 'com') { const c = valorDigitado(campo('com').value); if (v && c) alvo.textContent = `A comissão dá ${pctBR(c / v * 100)} do valor.`; }
 }
 function limpar() {
   Object.assign(ficha, { editando: null, novo: crypto.randomUUID(), manda: null });
   for (const k of ['imovel', 'valor', 'pct', 'com']) campo(k).value = '';
-  campo('sit').value = SITUACOES[0]; campo('data').value = hoje(); campo('conta').textContent = ''; campo('salvar').textContent = 'Guardar proposta';
+  campo('sit').value = SITUACOES[0]; campo('data').value = hoje(); campo('conta').textContent = ''; campo('salvar').textContent = 'Guardar proposta'; campo('desistir').hidden = true;
 }
 const ordenar = l => l.sort((a, b) => b.data.localeCompare(a.data) || String(b.created_at).localeCompare(String(a.created_at)));
 // a lista na tela muda junto; se a leitura ainda nao tinha chegado (ou falhou), le de novo
@@ -77,7 +79,7 @@ async function salvar() {
   if (!imovel) return erro('imovel', 'Escreva qual é o imóvel.');
   if (!valor) return erro('valor', 'Confira o valor da proposta. Escreva só o número, por exemplo 850.000 ou 1,5 milhão.');
   let comissao_pct = null, comissao_valor = null;
-  if (ficha.manda === 'pct') { comissao_pct = lerPct(campo('pct').value); if (comissao_pct === undefined) return erro('pct', 'Comissão em %: escreva de 0 a 100, por exemplo 6 ou 5,5.'); comissao_valor = cent(valor * comissao_pct / 100); }
+  if (ficha.manda === 'pct') { comissao_pct = lerPct(campo('pct').value); if (comissao_pct === undefined) return erro('pct', 'Comissão em %: escreva de 0 a 100, por exemplo 6 ou 5,5.'); comissao_valor = parte(valor, comissao_pct); }
   if (ficha.manda === 'com') { comissao_valor = valorDigitado(campo('com').value); if (!comissao_valor) return erro('com', 'Comissão em dinheiro: escreva só o número, por exemplo 51.000.'); if (comissao_valor > valor) return erro('com', 'A comissão está maior que o valor da proposta.'); }
   if (data < '2000-01-01' || data > '2100-12-31') return erro('data', 'Confira a data da proposta.');
   const f = ficha, id = f.editando || f.novo, dados = { imovel, valor, comissao_pct, comissao_valor, situacao: campo('sit').value, data };
@@ -88,8 +90,8 @@ async function salvar() {
   const certo = !r.error && r.data?.length; if (!certo) console.error('proposta:', r.error?.message || 'nada mudou');
   const texto = certo ? 'Proposta guardada ✅' : r.error?.prazo ? SEM_RESPOSTA.replace('Salvar', 'Guardar') : '❌ Não consegui guardar a proposta. Tente de novo.';
   showToast(texto, certo ? 'success' : 'error', certo ? undefined : 5000);
-  if (f !== ficha) return;   // ja esta em outra ficha
-  b.disabled = false; b.textContent = f.editando ? 'Guardar mudança' : 'Guardar proposta'; if (!certo) return;
+  if (f !== ficha || !campo('form')) { relerPropostas(f.id); return; }   // a ficha foi trocada, reaberta ou fechada
+  b.disabled = false; b.textContent = f.editando ? 'Guardar mudança' : 'Guardar proposta'; if (!certo) { if (r.error?.prazo) ler(); return; }   // pode ter gravado: a lista mostra
   const velha = f.lista?.find(p => p.id === id); limpar();
   trocarLista(l => [...l.filter(p => p.id !== id), { created_at: new Date().toISOString(), ...velha, id, cliente_id: f.id, ...dados }]);
 }
@@ -98,10 +100,10 @@ async function tocar(e) {
   if (b.dataset.pro === 'mudar') {
     Object.assign(f, { editando: p.id, manda: p.comissao_pct !== null ? 'pct' : p.comissao_valor !== null ? 'com' : null });
     campo('imovel').value = p.imovel; campo('valor').value = num(Number(p.valor)); campo('pct').value = p.comissao_pct === null ? '' : pctBR(Number(p.comissao_pct)).slice(0, -1); campo('com').value = p.comissao_valor === null ? '' : num(Number(p.comissao_valor));
-    campo('sit').value = p.situacao; campo('data').value = p.data; campo('salvar').textContent = 'Guardar mudança'; conta(); campo('imovel').focus(); return;
+    campo('sit').value = p.situacao; campo('data').value = p.data; campo('salvar').textContent = 'Guardar mudança'; campo('desistir').hidden = false; conta(); campo('imovel').focus(); return;
   }
   b.disabled = true; const { data, error } = await comPrazo(tabelaPropostas().delete().eq('id', p.id).select('id'));
-  if (error || !data?.length) { console.error('apagar proposta:', error?.message || 'nada mudou'); b.disabled = false; showToast('❌ Não consegui apagar. Tente de novo.', 'error'); return; }
-  showToast('Proposta apagada. Está na Lixeira.', 'success'); if (f !== ficha) return;
+  if (error || !data?.length) { console.error('apagar proposta:', error?.message || 'nada mudou'); b.disabled = false; showToast(error?.prazo ? 'A internet não respondeu. Confira na lista se foi apagada.' : '❌ Não consegui apagar. Tente de novo.', 'error', 5000); relerPropostas(f.id); return; }
+  showToast('Proposta apagada. Está na Lixeira.', 'success'); if (f !== ficha || !campo('form')) { relerPropostas(f.id); return; }
   if (f.editando === p.id) limpar(); trocarLista(l => l.filter(x => x.id !== p.id));
 }

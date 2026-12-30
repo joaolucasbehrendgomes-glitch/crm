@@ -5,6 +5,7 @@ import { dataHoraBR, esc, showToast } from './utilidades.js';
 import { tabelaLixeira } from './tabelas.js';
 import { initData } from './clientes.js';
 import { renderImoveis } from './imoveis.js';
+import { relerPropostas } from './propostas.js';
 
 const el = id => document.getElementById(id), DIAS = 30;
 const vazio = t => `<div class="cx-vazio">${t}</div>`;
@@ -50,6 +51,6 @@ export async function renderLixeira() {
       showToast(/falta_o_principal/.test(error.message) ? 'Restaure antes o cliente ou o imóvel a que isto pertence.' : /nao_encontrado|ja_existe/.test(error.message) ? 'Este item já foi restaurado.' : '❌ Não consegui restaurar. Tente de novo.', 'error', 5000);
       if (/nao_encontrado/.test(error.message)) renderLixeira(); return;
     }
-    showToast('Restaurado ✅', 'success'); await initData(); renderImoveis(); renderLixeira();
+    showToast('Restaurado ✅', 'success'); await initData(); relerPropostas(); renderImoveis(); renderLixeira();
   });
 }
