@@ -4,7 +4,7 @@
 import { S } from './estado.js';
 import { _sb } from './config.js';
 import { dataHoraBR, esc, semAcento, showToast } from './utilidades.js';
-import { tabelaConversas, tabelaMensagens, tabelaNaoAprovados, tabelaPareceres, tabelaRespostas, tabelaResumos } from './tabelas.js';
+import { tabelaConversas, tabelaMensagens, tabelaNaoAprovados, tabelaParados, tabelaPareceres, tabelaRespostas, tabelaResumos } from './tabelas.js';
 import { doMercado, mercadoPeloCanal } from './mercado.js';
 import { abrirFicha, openModal } from './clientes.js';
 import { avisarRepetido, repetidos } from './repetidos.js';
@@ -85,7 +85,7 @@ export function aceitarConversa(c) {
 
 export function aceitarEmail(r) {
   openModal();
-  el('f-email').value = r.para; el('f-status').value = 'Novo Lead'; el('f-obs').value = 'Respondeu ao e-mail: ' + r.assunto;
+  el('f-email').value = r.para; el('f-status').value = 'Novo Lead'; el('f-obs').value = r.assunto ? 'Respondeu ao e-mail: ' + r.assunto : 'Respondeu a uma campanha de e-mail';
   el('modal-title').textContent = 'Aprovar como lead'; window.computeAll(); avisarRepetido(); guardarFicha('modal-overlay');
 }
 
@@ -94,20 +94,26 @@ export function aceitarEmail(r) {
 const emailLimpo = e => String(e || '').trim().toLowerCase();
 async function lerRespostas() {
   const eu = S.currentUser?.id;
-  const [l, nao] = await Promise.all([
+  const [l, nao, parados] = await Promise.all([
     lerPaginas(() => tabelaRespostas().select('envio_id,visto_em,emails_enviados(para,assunto)').eq('user_id', eu).eq('como', 'respondeu').order('visto_em', { ascending: false }).order('envio_id')),
-    lerPaginas(() => tabelaNaoAprovados().select('para').eq('user_id', eu).order('para'))]);
-  const fora = new Set(nao.map(x => x.para)), um = new Map();
+    lerPaginas(() => tabelaNaoAprovados().select('para').eq('user_id', eu).order('para')),
+    lerPaginas(() => tabelaParados().select('para,motivo,visto_em').eq('user_id', eu).order('para'))]);
+  // pediu para sair ou o endereco nao existe: nunca e possivel cliente. 'conferir' = respondeu a uma campanha e ninguem decidiu ainda
+  const fora = new Set([...nao, ...parados.filter(p => ['saiu', 'voltou'].includes(p.motivo))].map(x => x.para)), um = new Map();
   for (const x of l) { const para = emailLimpo(x.emails_enviados?.para); if (para && !fora.has(para) && !um.has(para)) um.set(para, { para, assunto: x.emails_enviados.assunto || '', em: x.visto_em }); }
+  for (const p of parados) if (p.motivo === 'conferir' && !fora.has(p.para) && !um.has(p.para)) um.set(p.para, { para: p.para, assunto: '', em: p.visto_em });
   return [...um.values()];
 }
-const respostasDeFora = () => { const meus = new Set(S.DB.map(c => emailLimpo(c.email))); return respostas.filter(r => !meus.has(r.para)); };
+const recusadosAgora = new Set();   // a releitura que ja estava a caminho nao traz de volta quem acabou de sair
+// sem a lista de clientes carregada nao da para saber quem e de fora: nao mostra ninguem
+const respostasDeFora = () => { if (!S.clientesLidos) return []; const meus = new Set(S.DB.map(c => emailLimpo(c.email))); return respostas.filter(r => !meus.has(r.para) && !recusadosAgora.has(r.para)); };
 // com cara de cliente, depois sem parecer, depois sem cara; dentro de cada grupo fica a ordem do banco (mais recente primeiro)
 const ordem = c => { const p = pareceres.get(c.id); return !p ? 1 : p.cara_de_cliente ? 0 : 2; };
 const velho = (c, p) => new Date(c.ultima_mensagem_em) > new Date(p.atualizado_em);
 function htmlParecer(c) {
   const p = pareceres.get(c.id), r = resumos.get(c.id);
-  return `${p ? `<div class="cx-parecer ${p.cara_de_cliente ? 'sim' : 'nao'}">${p.cara_de_cliente ? '✅ Tem cara de cliente' : '✖️ Não tem cara de cliente'}</div><div class="ait-sub cx-motivo">${esc(p.motivo)}</div>${velho(c, p) ? '<div class="ait-sub">Chegou mensagem depois deste parecer. O novo sai em alguns minutos.</div>' : ''}` : '<div class="cx-parecer">⏳ Ainda sem parecer</div>'}
+  if (c.cliente_id || (c.recusada_em && !p)) { const t = r || p?.resumo; return t ? `<div class="ait-sub cx-resumo">${esc(t)}</div>` : ''; }   // ja decidida: parecer nao serve mais
+  return `${p ? `<div class="cx-parecer ${p.cara_de_cliente ? 'sim' : 'nao'}">${p.cara_de_cliente ? '✅ Tem cara de cliente' : '✖️ Não tem cara de cliente'}</div><div class="ait-sub cx-motivo">${esc(p.motivo)}</div>${velho(c, p) && (!c.recusada_em || escreveuDepois(c)) ? '<div class="ait-sub">Chegou mensagem depois deste parecer. O novo sai em alguns minutos.</div>' : ''}` : '<div class="cx-parecer">⏳ Ainda sem parecer</div>'}
     ${p ? `<div class="ait-sub cx-resumo">${esc(p.resumo)}</div>` : ''}${r ? `<div class="ait-sub cx-resumo">${p ? 'O que respondeu ao atendimento: ' : ''}${esc(r)}</div>` : ''}`;
 }
 export async function renderCaixa() {
@@ -120,6 +126,8 @@ export async function renderCaixa() {
   try { const r = await lerRespostas(); if (meu !== pedido) return; respostas = r; } catch (e) { console.error('respostas:', e.code || ''); }
   if (meu === pedido) desenhar();
 }
+// a lista de clientes mudou com esta tela aberta
+export function redesenharCaixa() { if (el('view-conversas').classList.contains('active') && (conversas.length || respostas.length)) desenhar(); }
 export function abaConversas(a) { aba = a; mostrando = MOSTRAR; desenhar(); }
 
 function desenhar() {
@@ -128,21 +136,22 @@ function desenhar() {
   el('cx-abas').querySelectorAll('button').forEach(b => b.onclick = () => abaConversas(b.dataset.aba));
   const todas = aba === 'decidir' ? da(aba).sort((a, b) => ordem(a) - ordem(b)) : da(aba), lista = todas.slice(0, mostrando), porId = new Map(S.DB.map(c => [c.id, c]));
   const alvo = el('cx-lista');
-  const deEmail = aba !== 'decidir' ? '' : emails.map(r => `<div class="ait cx-item" data-para="${esc(r.para)}"><div class="ait-info"><div class="ait-name">${esc(r.para)}</div><div class="ait-sub">${CANAIS.email} · ${dataHoraBR(r.em)}</div><div class="ait-sub cx-resumo">Respondeu ao seu e-mail "${esc(r.assunto)}". Leia a resposta no Gmail.</div><div class="cx-bts"><button class="btn-primary" data-faz="aceita">Aprovar como lead</button><button class="btn-secondary" data-faz="recusa">Não aprovar</button></div></div></div>`).join('');
+  const deEmail = aba !== 'decidir' ? '' : emails.map(r => `<div class="ait cx-item" data-para="${esc(r.para)}"><div class="ait-info"><div class="ait-name">${esc(r.para)}</div><div class="ait-sub">${CANAIS.email} · ${dataHoraBR(r.em)}</div><div class="ait-sub cx-resumo">${r.assunto ? `Respondeu ao seu e-mail "${esc(r.assunto)}"` : 'Respondeu a uma campanha'}. Leia a resposta no Gmail: pode ser interesse ou pedido para sair.</div><div class="cx-bts"><button class="btn-primary" data-faz="aceita">Aprovar como lead</button><button class="btn-secondary" data-faz="recusa">Não aprovar</button></div></div></div>`).join('');
   if (!lista.length && !deEmail) { alvo.innerHTML = vazio(aba === 'decidir' ? 'Nenhuma conversa para decidir 🎉' : 'Nada aqui.'); return; }
-  alvo.innerHTML = deEmail + lista.map(c => {
+  const itens = lista.map(c => {
     const cli = porId.get(c.cliente_id), parecido = aba === 'decidir' ? repetidos({ nome: '', telefone: c.contato_telefone, email: '' })[0]?.c : null;
     return `<div class="ait cx-item" data-id="${esc(c.id)}"><div class="ait-info">
       <div class="ait-name">${esc(cli?.nome || nomeDaConversa(c))}</div>
       <div class="ait-sub">${[canal(c), esc(c.contato_telefone), dataHoraBR(c.ultima_mensagem_em)].filter(Boolean).join(' · ')}</div>
-      ${aba === 'clientes' && !pareceres.has(c.id) ? '' : htmlParecer(c)}
+      ${htmlParecer(c)}
       ${escreveuDepois(c) ? '<div class="cx-parecido">🔔 Escreveu depois de você não aprovar</div>' : ''}
       ${parecido ? `<div class="cx-parecido">Mesmo telefone de <b>${esc(parecido.nome)}</b> <button class="btn-secondary" data-faz="junta" data-cliente="${esc(parecido.id)}">Juntar a este</button></div>` : ''}
       <div class="cx-bts"><button class="btn-secondary" data-faz="ver">Ver mensagens</button>${aba === 'decidir' ? '<button class="btn-primary" data-faz="aceita">Aprovar como lead</button><button class="btn-secondary" data-faz="busca">Juntar a um cliente</button><button class="btn-secondary" data-faz="recusa">Não aprovar</button>'
         : aba === 'recusadas' ? '<button class="btn-secondary" data-faz="reabre">Voltar para decidir</button>' : `${cli ? '<button class="btn-secondary" data-faz="ficha">Abrir ficha</button>' : ''}<button class="btn-secondary" data-faz="desliga">Separar do cliente</button>`}</div>
       <div class="cx-busca" hidden><input class="fi" aria-label="Nome ou telefone do cliente" placeholder="Nome ou telefone do cliente"><div class="cx-achados"></div></div>
       <div class="cx-aberta"></div></div></div>`;
-  }).join('') + (todas.length > lista.length ? `<button class="exp-btn cx-mais">Mostrar mais (${todas.length - lista.length})</button>` : '');
+  }), comCara = aba === 'decidir' ? lista.filter(c => ordem(c) === 0).length : 0;   // e-mails logo depois de quem tem cara de cliente
+  alvo.innerHTML = itens.slice(0, comCara).join('') + deEmail + itens.slice(comCara).join('') + (todas.length > lista.length ? `<button class="exp-btn cx-mais">Mostrar mais (${todas.length - lista.length})</button>` : '');
   const mais = alvo.querySelector('.cx-mais'); if (mais) mais.onclick = () => { mostrando += MOSTRAR; desenhar(); };
 }
 
@@ -152,7 +161,7 @@ async function tocarEmail(b, para) {
   b.disabled = true;
   const { error } = await tabelaNaoAprovados().insert({ para });
   if (error && error.code !== '23505') { console.error('emails_nao_aprovados:', error.code || ''); showToast('❌ Não consegui. Tente de novo.', 'error'); if (b.isConnected) b.disabled = false; return; }
-  showToast('Não aprovado.', 'success'); respostas = respostas.filter(x => x.para !== para); desenhar();
+  recusadosAgora.add(para); showToast('Não aprovado.', 'success'); desenhar();
 }
 async function tocar(b) {
   const item = b.closest('.cx-item'); if (item.dataset.para) { await tocarEmail(b, item.dataset.para); return; }
