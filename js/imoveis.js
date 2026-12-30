@@ -211,9 +211,10 @@ export const sbSaveImovel = async (im, antes) => {
     if(error) { console.error('sbSaveImovel:', error.message); return error; }
     return null;
   }
-  const muda = soMudou(imParaSB(antes), imParaSB(im));
+  const muda = soMudou(imParaSB(antes), imParaSB(im), S.tentouImovel);
   if(!Object.keys(muda).length) return null;
   const { data, error } = await comPrazo(tabelaImoveis().update(muda).eq('id', im.id).select('*'));
+  if(error?.prazo) S.tentouImovel = new Set([...(S.tentouImovel||[]), ...Object.keys(muda)]);
   if(error) { console.error('sbSaveImovel:', error.message); return error; }
   if(!data?.length) return { message: 'ele já não existe. Veja na Lixeira' };
   if(data[0].id === im.id) Object.assign(im, imDeSB(data[0]));
@@ -329,7 +330,7 @@ export function renderImoveis() {
 
 export function openImovelModal(id) {
   S.fichaImovel++;
-  S.editImovelId = id||null; S.idImovelNovo = crypto.randomUUID();
+  S.editImovelId = id||null; S.idImovelNovo = crypto.randomUUID(); S.tentouImovel = null; S.relerImoveis = false;
   document.getElementById('imovel-modal-title').textContent = id ? 'Editar Imóvel' : 'Novo Imóvel';
   const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs','im-area','im-link','im-propnome','im-proptel'];
   fields.forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
@@ -372,6 +373,7 @@ export function closeImovelModal() {
   esquecerPergunta();
   document.getElementById('imovel-modal-overlay').classList.remove('open');
   S.editImovelId = null; S.fichaImovel++;
+  if(S.relerImoveis) { S.relerImoveis = false; loadImoveis(); }   // desistiu depois de uma tentativa sem resposta: le como ficou no banco
 }
 
 export async function saveImovel() {
@@ -382,15 +384,16 @@ export async function saveImovel() {
 // proprietario fica em tabela separada: os outros corretores leem o imovel, mas nao o telefone dele
 async function gravarProprietario(im, nome, telefone) {
   const antes = S.PROPRIETARIOS.get(im.id);
-  if((antes?.nome||'') === nome && (antes?.telefone||'') === telefone) return true;
+  if((antes?.nome||'') === nome && (antes?.telefone||'') === telefone && S.propIncerto !== im.id) return true;
   const { error } = await comPrazo(nome || telefone ? tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, nome: nome||null, telefone: telefone||null }, { onConflict: 'imovel_id' }) : tabelaProprietarios().delete().eq('imovel_id', im.id));
-  if(error) { console.error('proprietario:', error.message); return false; }
+  if(error) { console.error('proprietario:', error.message); S.propIncerto = im.id; return false; }
+  S.propIncerto = null;
   if(nome || telefone) S.PROPRIETARIOS.set(im.id, { nome, telefone }); else S.PROPRIETARIOS.delete(im.id);
   return true;
 }
 // outro aparelho pode ter posto ou tirado fotos depois que esta ficha abriu: junta as duas mudancas
 async function juntarFotos(im, antes, tirar) {
-  if(soMudou({ f: antes.fotos }, { f: im.fotos }).f === undefined) return true;
+  if(!S.tentouImovel?.has('fotos') && soMudou({ f: antes.fotos }, { f: im.fotos }).f === undefined) return true;
   const { data, error } = await comPrazo(tabelaImoveis().select('id,fotos').eq('id', im.id));
   if(error) { console.error('fotos do imovel:', error.message); return false; }
   const l = data.find(r => r.id === im.id); if(!l) return true;   // apagado: o update avisa
@@ -440,9 +443,10 @@ async function gravarImovel(conta) {
   catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Tente de novo.','error',5000); return; }
   if(imOriginal && !await juntarFotos(im, imOriginal, tirar)) { apagarFotos(novas); showToast('❌ Não consegui salvar. Tente de novo.','error',5000); return; }
   const imErr=await sbSaveImovel(im, imOriginal);
-  if(imErr){ if(imErr.prazo) manterFotos(im.fotos); else apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
+  if(imErr){ if(imErr.prazo) { manterFotos(im.fotos); S.relerImoveis = true; } else apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
   S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
-  apagarFotos(tirar);
+  S.tentouImovel = null; S.relerImoveis = false;
+  apagarFotos(tirar.filter(c => !im.fotos.includes(c)));
   const propOk = await gravarProprietario(im, propNome, propTel);
   if(!propOk) { S.editImovelId = im.id; S.antesImovel = im; renderImoveis(); showToast('Imóvel salvo, mas o proprietário não. Toque em Salvar de novo.','error',6000); abrirFotos(im.fotos); guardarFicha('imovel-modal-overlay'); return; }
   if(ficha === S.fichaImovel) closeImovelModal();

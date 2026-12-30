@@ -18,9 +18,12 @@ export function travarFicha(id, trava) {
 }
 // internet pendurada: depois do prazo a ficha destrava. Salvar de novo nao duplica, porque a ficha guarda o mesmo id
 export const SEM_RESPOSTA = 'A internet não respondeu. Toque em Salvar de novo';
-export function comPrazo(pedido, seg = 30) {
-  let t; const fim = new Promise(r => { t = setTimeout(() => r({ data: null, error: { message: SEM_RESPOSTA, prazo: true } }), seg * 1000); });
-  return Promise.race([pedido, fim]).finally(() => clearTimeout(t));
+// erro.prazo = nao se sabe se o banco gravou (prazo, queda de rede, servidor no meio do caminho)
+export async function comPrazo(pedido, seg = 30) {
+  let t; const c = new AbortController(), nada = { data: null, error: { message: SEM_RESPOSTA, prazo: true } };
+  const fim = new Promise(r => { t = setTimeout(() => { r(nada); c.abort(); }, seg * 1000); });
+  try { const r = await Promise.race([pedido.abortSignal ? pedido.abortSignal(c.signal) : pedido, fim]); return r.error && (!r.status || r.status >= 502) ? nada : r; }
+  finally { clearTimeout(t); }
 }
 
 export function guardarFicha(id) { abertas[id] = lerFicha(id); }

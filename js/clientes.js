@@ -91,11 +91,13 @@ export const toSB = c => ({
 export const sbSaveClient = async (c, antes) => {
   let r;
   if(antes) {
-    const muda = soMudou(toSB(antes), toSB(c));   // nada mudou: regrava o id, para contar como ficha atualizada hoje
+    const muda = soMudou(toSB(antes), toSB(c), S.tentouCliente);   // nada mudou: regrava o id, para contar como ficha atualizada hoje
     r = await comPrazo(tabelaClientes().update(Object.keys(muda).length ? muda : { id: c.id }).eq('id', c.id).select('*'));
+    if(r.error?.prazo) S.tentouCliente = new Set([...(S.tentouCliente||[]), ...Object.keys(muda)]);
     if(!r.error && !r.data?.length) return { message: 'este cliente já não existe. Veja na Lixeira' };
     if(!r.error && r.data[0].id === c.id) Object.assign(c, fromSB(r.data[0]));
   } else r = await comPrazo(tabelaClientes().upsert(toSB(c), { onConflict: 'id' }));
+  if(r.error?.prazo) S.relerCliente = c.id;
   const { error } = r;
   if(error) { console.error('sbSaveClient:', error.message); S.sbOnline=false; if(typeof atualizarIndicador==='function') atualizarIndicador(); return error; }
   S.sbOnline=true; if(typeof atualizarIndicador==='function') atualizarIndicador();
@@ -532,7 +534,7 @@ export function clearFilters(){['fa-status','fa-classif','fa-prio'].forEach(i=>{
 // origem gravada por um agente pode nao estar na lista: entra como opcao, para nao se perder ao salvar
 function porOrigemNoCampo(o){const s=document.getElementById('f-origem');s.querySelectorAll('[data-extra]').forEach(x=>x.remove());s.value=o;if(o&&s.value!==o){const x=new Option(o,o);x.dataset.extra='1';s.add(x);s.value=o;}}
 export function openModal(id){
-  S.editId=id||null; S.idClienteNovo=crypto.randomUUID(); S.conversaPendente=null; document.getElementById('f-repetido').hidden=true;
+  S.editId=id||null; S.idClienteNovo=crypto.randomUUID(); S.tentouCliente=S.relerCliente=null; S.conversaPendente=null; document.getElementById('f-repetido').hidden=true;
   document.getElementById('modal-title').textContent=id?'Editar Cliente':'Novo Cliente';
   ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs','f-pvmin','f-pvmax','f-pdmin','f-pdmax','f-pregiao'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   ['f-origem','f-status','f-pot','f-momento','f-motivo','f-objecao','f-decisor'].forEach(i=>document.getElementById(i).value='');
@@ -567,7 +569,12 @@ export function openModal(id){
   guardarFicha('modal-overlay');
 }
 
-export function closeModal(){esquecerPergunta();document.getElementById('modal-overlay').classList.remove('open');S.editId=null;S.conversaPendente=null;}
+// desistiu depois de uma tentativa sem resposta: le como ficou no banco
+async function relerCliente(id){
+  const {data,error}=await tabelaClientes().select('*').eq('id',id),l=(data||[]).find(x=>x.id===id); if(error||!l) return;
+  const c=fromSB(l); S.DB=S.DB.some(x=>x.id===id)?S.DB.map(x=>x.id===id?c:x):[...S.DB,c]; renderAll();renderDash();renderDests();renderCliSel();
+}
+export function closeModal(){if(S.relerCliente)relerCliente(S.relerCliente);S.relerCliente=null;esquecerPergunta();document.getElementById('modal-overlay').classList.remove('open');S.editId=null;S.conversaPendente=null;}
 export function togChip(el){el.classList.toggle('on');el.classList.toggle('off');computeAll();}
 export function togLocal(el){document.querySelectorAll('.lchip').forEach(c=>c.classList.remove('on'));el.classList.add('on');el.dataset.v==='__outro__'?document.getElementById('local-outro').classList.add('show'):document.getElementById('local-outro').classList.remove('show');computeAll();}
 export function getChips(gid){return Array.from(document.querySelectorAll(`#${gid} .chip.on`)).map(c=>c.dataset.v);}
@@ -609,6 +616,7 @@ async function gravarFicha(procura){
   const now=new Date().toISOString();
   const data={id:S.editId||S.idClienteNovo,userId:antes?.userId||S.currentUser?.id||null,data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),...procura,lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
   const saveErr=await sbSaveClient(data,antes);
+  if(!saveErr) S.relerCliente=null;
   if(saveErr){ showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
   S.DB=S.DB.some(c=>c.id===data.id)?S.DB.map(c=>c.id===data.id?data:c):[...S.DB,data];
   closeModal();renderAll();renderDash();renderDests();renderCliSel();

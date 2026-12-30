@@ -17,10 +17,11 @@ import { textoDorms, textoValor } from './perfil.js';
 
 
 
+// tambem = campos de uma tentativa sem resposta: vao de novo, mesmo que tenham voltado ao que eram
 // so o que mudou desde que a ficha abriu: uma aba aberta ha tempo nao apaga o que outro aparelho gravou
-export function soMudou(antes, depois, fora = ['id', 'user_id', 'created_at']) {
+export function soMudou(antes, depois, tambem = null, fora = ['id', 'user_id', 'created_at']) {
   const t = v => v == null ? '' : typeof v === 'object' ? (v.length === 0 ? '' : JSON.stringify(v)) : String(v);
-  return Object.fromEntries(Object.entries(depois).filter(([k, v]) => !fora.includes(k) && t(v) !== t(antes[k])));
+  return Object.fromEntries(Object.entries(depois).filter(([k, v]) => !fora.includes(k) && (tambem?.has(k) || t(v) !== t(antes[k]))));
 }
 // ======= TEXTO SEGURO NA TELA =======
 // Todo dado digitado ou vindo de fora passa por aqui antes de entrar em HTML. Nunca gravar o resultado no banco.
