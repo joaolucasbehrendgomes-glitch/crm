@@ -8,9 +8,9 @@ import { renderImoveis } from './imoveis.js';
 
 const el = id => document.getElementById(id), DIAS = 30;
 const vazio = t => `<div class="cx-vazio">${t}</div>`;
-const ORDEM = ['clientes', 'imoveis', 'visitas', 'lembretes', 'notas', 'interacoes', 'imovel_proprietarios'];
-const TIPO = { clientes: '👤 Cliente', imoveis: '🏠 Imóvel', visitas: '📅 Visita', lembretes: '⏰ Lembrete', notas: '📝 Nota', interacoes: '📋 Histórico', imovel_proprietarios: 'Proprietário' };
-const JUNTO = { notas: ['nota', 'notas'], interacoes: ['registro do histórico', 'registros do histórico'], lembretes: ['lembrete', 'lembretes'], visitas: ['visita', 'visitas'], clientes: ['cliente', 'clientes'], imoveis: ['imóvel', 'imóveis'] };
+const ORDEM = ['clientes', 'imoveis', 'visitas', 'lembretes', 'notas', 'interacoes', 'imovel_proprietarios', 'imovel_documentos'];
+const TIPO = { clientes: '👤 Cliente', imoveis: '🏠 Imóvel', visitas: '📅 Visita', lembretes: '⏰ Lembrete', notas: '📝 Nota', interacoes: '📋 Histórico', imovel_proprietarios: 'Proprietário', imovel_documentos: '📎 Documento' };
+const JUNTO = { notas: ['nota', 'notas'], interacoes: ['registro do histórico', 'registros do histórico'], lembretes: ['lembrete', 'lembretes'], visitas: ['visita', 'visitas'], clientes: ['cliente', 'clientes'], imoveis: ['imóvel', 'imóveis'], imovel_documentos: ['documento', 'documentos'] };
 let pedido = 0;
 
 // o que foi apagado de uma vez aparece numa linha so: o cliente com as notas dele

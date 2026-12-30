@@ -5,6 +5,7 @@ import { S } from './estado.js';
 import { soMudou, avClr, buildWA, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
 import { travarFicha, comPrazo, esquecerPergunta, guardarFicha } from './ficha.js';
 import { tabelaImoveis, tabelaProprietarios } from './tabelas.js';
+import { contarDocumentos, quantosDocumentos } from './documentos.js';
 import { cabeNoValor, combinaTipo } from './perfil.js';
 import { abrirFotos, apagarFotos, fotosTiradas, manterFotos, lendoFotos, pintarFotos, subirFotos } from './fotos.js';
 
@@ -246,7 +247,7 @@ const imDeSB = r => ({
     });
 export async function loadImoveis() {
   // juntos: a lista nao aparece antes do proprietario
-  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999)]);
+  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999), contarDocumentos()]);
   if(!error && data) {
     S.IMOVEIS = data.map(imDeSB);
     S.sbOnline = true;
@@ -320,6 +321,7 @@ export function renderImoveis() {
       </div>
       <div style="display:flex;flex-direction:column;gap:4px">
         ${podeEditarImovel(im) ? `<button class="act-btn" onclick="openImovelModal('${im.id}')">✏️</button>
+        <button class="act-btn im-docs" title="Documentos" aria-label="Documentos (${quantosDocumentos(im.id)})" onclick="verDocumentos('${im.id}')">📎${quantosDocumentos(im.id) || ''}</button>
         <button class="del-btn" onclick="deleteImovel('${im.id}')">🗑</button>` :
         `<span title="Cadastrado por outro corretor. Só ele pode alterar." style="font-size:11px;color:var(--text3);white-space:nowrap">🔒 só leitura</span>`}
       </div>

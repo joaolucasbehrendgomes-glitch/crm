@@ -1325,6 +1325,18 @@ button.fchip,button.lem-nome{font-family:inherit}
 </div>
 
 <!-- CONFIRM MODAL -->
+<!-- antes da janela de confirmar: o "Apagar?" abre por cima desta -->
+<div class="confirm-overlay" id="docs-overlay" role="dialog" aria-modal="true" aria-labelledby="docs-titulo">
+  <div class="confirm-box rep-box">
+    <div class="confirm-title" id="docs-titulo">Documentos</div>
+    <div class="ait-sub">Só você vê. PDF, foto, Word ou Excel, até 10 MB cada.</div>
+    <div id="docs-lista"></div>
+    <label class="fl" for="docs-campo" style="margin-top:10px">Anexar documento</label>
+    <input class="fi" type="file" id="docs-campo" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx,.xls,.xlsx" onchange="escolherDocumentos(this)">
+    <div class="ait-sub" id="docs-estado" role="status"></div>
+    <div class="confirm-btns"><button class="btn-secondary" id="docs-fechar" onclick="fecharDocumentos()">Fechar</button></div>
+  </div>
+</div>
 <div class="confirm-overlay" id="confirm-overlay">
   <div class="confirm-box">
     <div class="confirm-icon" id="confirm-icon">🗑</div>
