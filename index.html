@@ -770,7 +770,8 @@ button.fchip,button.lem-nome{font-family:inherit}
 .lem-form{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-bottom:8px}.lem-item{flex-wrap:wrap}.lem-item .ait-info{min-width:180px}.lem-bts{display:flex;gap:6px;flex-wrap:wrap}
 .pro-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px;align-items:end}.pro-form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text2);min-width:0}.pro-form .fi{width:100%;min-width:0}.pro-largo{grid-column:1/-1}.pro-valor{font-weight:600;font-size:14px}[id^="propostas-"]{display:flex;flex-direction:column;gap:8px}
 .lem-texto{font-size:13px;overflow-wrap:anywhere}.lem-atraso{color:var(--red);font-weight:600}.lem-nome{background:none;border:none;color:var(--gold);font-weight:600;font-size:13px;padding:0;min-height:36px;text-align:left;cursor:pointer}
-#dash-lembretes,[id^="lembretes-"]{display:flex;flex-direction:column;gap:8px}
+.aniv-lista{margin-bottom:20px}
+#dash-lembretes,.aniv-lista,[id^="lembretes-"]{display:flex;flex-direction:column;gap:8px}
 .procura-tit{margin-top:14px}.rep-aviso{color:var(--amber);font-size:13px}.rep-aviso[hidden]{display:none}
 .rep-box{max-width:460px;max-height:85vh;overflow-y:auto}.rep-item{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;border-top:1px solid var(--border);padding:10px 0;overflow-wrap:anywhere}.rep-item>div{min-width:0}.rep-item button{flex-shrink:0}.rep-box .confirm-btns{margin-top:12px;flex-wrap:wrap}
 .im-tres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.im-dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1076,6 +1077,7 @@ button.fchip,button.lem-nome{font-family:inherit}
           <button class="exp-btn blue" onclick="exportPDF('clientes')">🖨️ Clientes PDF</button>
           <button class="exp-btn blue" onclick="exportPDF('imoveis')">🖨️ Imóveis PDF</button>
         </div>
+        <div id="dash-aniversarios" hidden></div>
         <div class="dash-sub">⏰ Lembretes</div>
         <div class="atacar-list" id="dash-lembretes" style="margin-bottom:20px"></div>
         <div class="stats-grid" id="dash-stats"></div>
@@ -1479,6 +1481,7 @@ button.fchip,button.lem-nome{font-family:inherit}
       <div class="fg"><label class="fl">Nome *</label><input type="text" class="fi" id="f-nome" placeholder="Nome completo" onchange="avisarRepetido()"></div>
       <div class="fg"><label class="fl">Telefone / WhatsApp</label><input type="tel" class="fi" id="f-tel" placeholder="47999999999" oninput="waPreview()" onchange="avisarRepetido()"><div class="fi-info" id="wa-prev"></div></div>
       <div class="fg"><label class="fl">E-mail</label><input type="email" class="fi" id="f-email" placeholder="email@exemplo.com" onchange="avisarRepetido()"></div>
+      <div class="fg"><label class="fl" for="f-nasc">Aniversário</label><input type="text" class="fi" id="f-nasc" maxlength="12" placeholder="15/03 ou 15/03/1980" autocomplete="off"></div>
       <div class="fg full rep-aviso" id="f-repetido" role="status" hidden></div>
       <div class="fg"><label class="fl">Origem</label>
         <select class="fs" id="f-origem" onchange="mercadoPeloCanal(this.value)"><option value="">Selecione...</option><option>Site Busca Direta</option><option>Google</option><option>Instagram</option><option>TikTok</option><option>Indicação</option><option>Tráfego Imobiliária</option><option>Tráfego Próprio</option><option>Vitrine</option><option>Lista de contatos</option><option>Cliente Antigo</option><option>GPT</option><option>Vazio</option><optgroup label="Canais do Brasil"><option>WhatsApp 47</option><option>Instagram @joaolucasjurere</option><option>Facebook Brasil</option><option>Site Brasil</option></optgroup><optgroup label="Canais do Paraguai"><option>WhatsApp +595</option><option>Instagram @joaolucasparaguay</option><option>Facebook João Lucas Paraguay</option><option>Site Paraguai</option></optgroup></select>

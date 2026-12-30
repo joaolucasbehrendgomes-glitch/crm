@@ -18,6 +18,7 @@ import { perguntarRepetido } from './repetidos.js';
 import { juntarConversa, redesenharCaixa, renderCaixa, renderConversasDoCliente } from './caixa.js';
 import { atualizarLembretes, carregarLembretes, formLembrete, renderLembretesDoCliente } from './lembretes.js';
 import { abrirPropostas, formProposta } from './propostas.js';
+import { lerNascimento, textoNascimento } from './aniversario.js';
 
 
 
@@ -31,6 +32,7 @@ export const fromSB = row => ({
   nome: row.nome||'',
   telefone: row.telefone||'',
   email: row.email||'',
+  nascimento: row.nascimento||'',
   origem: row.origem||'',
   mercado: mercadoDe(row),
   imovelOrigem: row.imovel_origem||'',
@@ -63,6 +65,7 @@ export const toSB = c => ({
   nome: c.nome,
   telefone: c.telefone||null,
   email: c.email||null,
+  nascimento: c.nascimento||null,
   origem: c.origem||null,
   mercado: mercadoDe(c),
   imovel_origem: c.imovelOrigem||null,
@@ -410,6 +413,7 @@ export function selectClient(id){
           <div class="detail-meta">
             <span class="dmeta">📞 ${c.telefone||'—'}</span>
             ${c.email?`<span class="dmeta">✉️ ${c.email}</span>`:''}
+            ${c.nascimento?`<span class="dmeta">🎂 ${textoNascimento(c.nascimento)}</span>`:''}
             <span class="dmeta">📍 ${c.local||'—'}</span>
             <span class="dmeta">🕐 ${d}d sem atualizar</span>
             ${c.origem?`<span class="dmeta">🔗 ${c.origem}</span>`:''}
@@ -539,7 +543,7 @@ function porOrigemNoCampo(o){const s=document.getElementById('f-origem');s.query
 export function openModal(id){
   S.editId=id||null; S.idClienteNovo=crypto.randomUUID(); S.tentouCliente=S.relerCliente=null; S.conversaPendente=null; document.getElementById('f-repetido').hidden=true;
   document.getElementById('modal-title').textContent=id?'Editar Cliente':'Novo Cliente';
-  ['f-data','f-nome','f-tel','f-email','f-imorig','f-imatual','f-obs','f-pvmin','f-pvmax','f-pdmin','f-pdmax','f-pregiao'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
+  ['f-data','f-nome','f-tel','f-email','f-nasc','f-imorig','f-imatual','f-obs','f-pvmin','f-pvmax','f-pdmin','f-pdmax','f-pregiao'].forEach(i=>{const el=document.getElementById(i);if(el)el.value='';});
   ['f-origem','f-status','f-pot','f-momento','f-motivo','f-objecao','f-decisor'].forEach(i=>document.getElementById(i).value='');
   porOrigemNoCampo('');document.getElementById('f-mercado').value=mercadoPadrao();mercadoPeloCanal('');
   document.querySelectorAll('#g-sinal .chip,#g-contato .chip,#g-procura .chip').forEach(ch=>{ch.classList.remove('on');ch.classList.add('off');});
@@ -551,7 +555,7 @@ export function openModal(id){
     const c=S.antesCliente=S.DB.find(x=>x.id===id);
     if(c){
       document.getElementById('f-data').value=c.data||'';document.getElementById('f-nome').value=c.nome||'';
-      document.getElementById('f-tel').value=c.telefone||'';document.getElementById('f-email').value=c.email||'';
+      document.getElementById('f-tel').value=c.telefone||'';document.getElementById('f-email').value=c.email||'';document.getElementById('f-nasc').value=textoNascimento(c.nascimento);
       document.getElementById('f-imorig').value=c.imovelOrigem||'';document.getElementById('f-imatual').value=c.imovelAtual||'';
       document.getElementById('f-obs').value=c.obs||'';porOrigemNoCampo(c.origem||'');document.getElementById('f-mercado').value=mercadoDe(c);mercadoPeloCanal(c.origem);
       document.getElementById('f-status').value=c.status||'';document.getElementById('f-pot').value=c.potencial||'';
@@ -591,9 +595,10 @@ export function computeAll(){
   document.getElementById('cv-score').textContent=sc;document.getElementById('cv-class').textContent=cl;document.getElementById('cv-prio').textContent=pr;document.getElementById('cv-garg').textContent=ga;
 }
 
-// perfil do que procura, como esta na ficha. null = algum campo nao deu para entender (ja avisou)
+// aniversario e perfil do que procura, como estao na ficha. null = algum campo nao deu para entender (ja avisou)
 function lerProcura(){
   const v=i=>document.getElementById(i).value.trim(),erro=(i,m)=>{showToast(m,'error',5000);document.getElementById(i).focus();return null;},r={};
+  r.nascimento=lerNascimento(v('f-nasc'));if(r.nascimento===undefined)return erro('f-nasc','Não entendi o aniversário. Escreva dia e mês, com ou sem o ano: 15/03 ou 15/03/1980');
   for(const [i,k] of [['f-pvmin','procuraValorMin'],['f-pvmax','procuraValorMax']]){const n=valorDigitado(v(i));if(n===undefined)return erro(i,'Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão');r[k]=n;}
   for(const [i,k] of [['f-pdmin','procuraDormsMin'],['f-pdmax','procuraDormsMax']]){if(!/^\d{0,2}$/.test(v(i)))return erro(i,'Dormitórios: escreva só o número, por exemplo 3');r[k]=v(i)?Number(v(i)):null;}
   for(const [a,b] of [['procuraValorMin','procuraValorMax'],['procuraDormsMin','procuraDormsMax']])if(r[a]!=null&&r[b]!=null&&r[a]>r[b])[r[a],r[b]]=[r[b],r[a]];

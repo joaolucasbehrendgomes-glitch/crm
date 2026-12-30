@@ -6,6 +6,7 @@ import { tabelaInteracoes } from './tabelas.js';
 import { saveInteraction } from './atendimento.js';
 import { renderConversas } from './conversas.js';
 import { renderLembretesPainel } from './lembretes.js';
+import { renderAniversarios } from './aniversario.js';
 import { doMercado } from './mercado.js';
 import { lerCliques, quemClicou } from './cliques.js';
 import { lerMarcas, quemSaiu } from './reativacao.js';
@@ -16,6 +17,7 @@ import { lerMarcas, quemSaiu } from './reativacao.js';
 export function renderDash(){
   renderFila();
   renderConversas();
+  renderAniversarios();
   renderLembretesPainel();
   const counts={};let atacar=[];const leads=doMercado(S.DB);   // chave Brasil | Paraguai | Todos
   leads.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;const d=getDias(c),sc=calcScore({...c,diasSemAtualiz:d}),pr=calcPrio(c,d);if(pr==='🔥 Atacar agora')atacar.push({...c,sc,d});});
