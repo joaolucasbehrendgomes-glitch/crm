@@ -5,20 +5,26 @@ import { tabelaLembretes } from './tabelas.js';
 import { noMercado } from './mercado.js';
 
 const el = id => document.getElementById(id), DIA = 86400000;
-let editando = null;
+let editando = null, mexeu = 0, pedido = 0, lidoEm = 0;
 const paraCampo = d => { const t = new Date(d), z = n => String(n).padStart(2, '0'); return `${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())}T${z(t.getHours())}:${z(t.getMinutes())}`; };
 const ordenar = () => S.LEMBRETES.sort((a, b) => new Date(a.quando) - new Date(b.quando));
 
 export async function carregarLembretes() {
-  const eu = S.currentUser?.id; let l = [];
+  const eu = S.currentUser?.id, meu = ++pedido, antes = mexeu; let l = [];
   for (;;) {
     const { data, error } = await tabelaLembretes().select('id,user_id,cliente_id,texto,quando,feito_em,na_agenda_em').eq('user_id', eu).is('feito_em', null).order('quando').order('id').range(l.length, l.length + 999);
-    if (error) { console.error('lembretes:', error.message); S.lembretesFalhou = true; break; }
-    if (!data.length) { S.lembretesFalhou = false; S.LEMBRETES = l.filter(x => !x.feito_em); break; }
+    if (meu !== pedido) return;
+    if (antes !== mexeu) return carregarLembretes();   // criou ou mudou um enquanto lia: esta leitura ja esta velha
+    if (error) { console.error('lembretes:', error.message); S.lembretesFalhou = !lidoEm; break; }
+    if (!data.length) { S.lembretesFalhou = false; lidoEm = Date.now(); S.LEMBRETES = l.filter(x => !x.feito_em); break; }
     l = l.concat(data);
   }
   renderLembretesPainel(); if (S.activeClient) renderLembretesDoCliente(S.activeClient);
 }
+
+// ao abrir o painel, uma ficha ou voltar para a aba: le de novo (o Mac pode ter posto no Calendario)
+export function atualizarLembretes() { if (S.currentUser && (S.lembretesFalhou || (lidoEm && Date.now() - lidoEm > 30000))) carregarLembretes(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarLembretes(); });
 
 const situacao = l => new Date(l.quando) < Date.now() ? '<span class="lem-atraso">atrasado</span>' : l.na_agenda_em ? '📅 no Calendário' : '⏳ ainda não está no Calendário';
 const linha = (l, nome) => `<div class="ait lem-item" data-id="${esc(l.id)}"><div class="ait-info">${nome ? `<button class="lem-nome" data-lem="ficha">${esc(nome)}</button>` : ''}
@@ -38,7 +44,7 @@ export function renderLembretesPainel() {
   alvo.innerHTML = S.lembretesFalhou ? '<div class="cx-vazio">Não consegui ler os lembretes. Reabra o painel.</div>' : l.length ? l.map(x => linha(x, porId.get(x.cliente_id)?.nome || 'Cliente')).join('') : '<div class="cx-vazio">Nenhum lembrete para os próximos 7 dias</div>';
   alvo.onclick = tocar;
 }
-const redesenhar = clienteId => { ordenar(); renderLembretesPainel(); renderLembretesDoCliente(clienteId); };
+const redesenhar = clienteId => { mexeu++; if (S.lembretesFalhou) carregarLembretes(); ordenar(); renderLembretesPainel(); renderLembretesDoCliente(clienteId); };
 
 async function tocar(e) {
   const b = e.target.closest('button[data-lem]'); if (!b) return;

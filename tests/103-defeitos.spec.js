@@ -106,7 +106,7 @@ test('salvar imovel com "850.000" grava 850000, mostra 850.000 e abre de novo ig
   const w = [].concat(rede.escritas.find(e => e.tabela === 'imoveis').corpo)[0]; expect(w.valor).toBe(850000);
   await expect(page.locator('#im-list')).toContainText('R$ 850.000'); await expect(page.locator('#im-list')).toContainText('R$ 1.400.000');
   await page.evaluate(() => openImovelModal('i1')); await expect(page.locator('#im-valor')).toHaveValue('1.400.000'); await page.evaluate(() => saveImovel());
-  await expect.poll(() => rede.escritas.filter(e => e.tabela === 'imoveis').length).toBe(2); expect([].concat(rede.escritas.filter(e => e.tabela === 'imoveis')[1].corpo)[0].valor).toBe(1400000);
+  await expect(page.locator('#imovel-modal-overlay')).not.toHaveClass(/open/); expect(rede.escritas.filter(e => e.tabela === 'imoveis').length).toBe(1); expect(await page.evaluate(() => IMOVEIS.find(i => i.id === 'i1').valor)).toBe(1400000);
 });
 test('valor que nao se entende: avisa, nao grava e a ficha fica aberta', async ({ page }) => {
   const rede = await abrir(page); await page.evaluate(() => openImovelModal()); await page.fill('#im-valor', 'a combinar'); await page.evaluate(() => saveImovel());
@@ -130,8 +130,8 @@ test('visita das 10h vai para o banco como 13h UTC e volta como 10h', async ({ p
 for (const [nome, abre, campo, salva, caixa, tabela] of [['cliente', () => openModal('c2'), '#f-obs', () => { saveClient(); }, '#modal-overlay', 'clientes'], ['imovel', () => openImovelModal('i1'), '#im-obs', () => { saveImovel(); }, '#imovel-modal-overlay', 'imoveis']]) {
   test(`${nome}: Esc durante a gravacao nao deixa a pergunta na tela depois de salvo`, async ({ page }) => {
     await abrir(page); let soltar; const espera = new Promise(r => { soltar = r; });
-    await page.route(`**/rest/v1/${tabela}*`, async r => { if (r.request().method() === 'POST') await espera; return r.fallback(); });
-    await page.evaluate(abre); await page.fill(campo, 'mudou'); await page.evaluate(salva); await page.keyboard.press('Escape'); await expect(page.locator('#sair-overlay')).toBeVisible();
+    await page.route(`**/rest/v1/${tabela}*`, async r => { if (r.request().method() === 'PATCH') await espera; return r.fallback(); });
+    await page.evaluate(abre); await page.fill(campo, 'mudou'); await page.evaluate(salva); await page.keyboard.press('Escape'); await expect(page.locator('#sair-overlay')).toBeHidden(); await expect(page.locator(caixa)).toHaveClass(/open/);
     soltar(); await expect(page.locator(caixa)).not.toHaveClass(/open/); await expect(page.locator('#sair-overlay')).toBeHidden();
   });
 }

@@ -19,6 +19,7 @@ export const nomeDaConversa = c => c.contato_nome || (c.canal === 'instagram' ? 
 const canal = c => (CANAIS[c.canal] || 'Outro canal') + (c.mercado === 'Paraguai' ? ' · Paraguai' : '');
 // canal de origem da ficha: o mesmo nome da lista de origens
 export const origemDaConversa = c => c.canal === 'whatsapp' ? (c.mercado === 'Paraguai' ? 'WhatsApp +595' : 'WhatsApp 47') : c.canal === 'instagram' ? (c.mercado === 'Paraguai' ? 'Instagram @joaolucasparaguay' : 'Instagram @joaolucasjurere') : '';
+const escreveuDepois = c => !c.cliente_id && c.recusada_em && new Date(c.ultima_mensagem_em) > new Date(c.recusada_em);
 const estado = c => c.cliente_id ? 'clientes' : c.recusada_em ? 'recusadas' : 'decidir';
 
 async function lerPaginas(montar) {
@@ -94,7 +95,7 @@ export function abaConversas(a) { aba = a; mostrando = MOSTRAR; desenhar(); }
 
 function desenhar() {
   const minhas = doMercado(conversas), da = a => minhas.filter(c => estado(c) === a);
-  el('cx-abas').innerHTML = [['decidir', 'Para decidir'], ['clientes', 'Já são clientes'], ['recusadas', 'Recusadas']].map(([a, t]) => `<button class="fchip${a === aba ? ' on' : ''}" aria-pressed="${a === aba}" data-aba="${a}">${t} (${da(a).length})</button>`).join('');
+  el('cx-abas').innerHTML = [['decidir', 'Para decidir'], ['clientes', 'Já são clientes'], ['recusadas', 'Recusadas']].map(([a, t]) => `<button class="fchip${a === aba ? ' on' : ''}" aria-pressed="${a === aba}" data-aba="${a}">${t} (${da(a).length})${a === 'recusadas' && da(a).some(escreveuDepois) ? ' 🔔' : ''}</button>`).join('');
   el('cx-abas').querySelectorAll('button').forEach(b => b.onclick = () => abaConversas(b.dataset.aba));
   const todas = da(aba), lista = todas.slice(0, mostrando), porId = new Map(S.DB.map(c => [c.id, c]));
   const alvo = el('cx-lista');
@@ -105,6 +106,7 @@ function desenhar() {
       <div class="ait-name">${esc(cli?.nome || nomeDaConversa(c))}</div>
       <div class="ait-sub">${[canal(c), esc(c.contato_telefone), dataHoraBR(c.ultima_mensagem_em)].filter(Boolean).join(' · ')}</div>
       ${r ? `<div class="ait-sub cx-resumo">${esc(r)}</div>` : ''}
+      ${escreveuDepois(c) ? '<div class="cx-parecido">🔔 Tem mensagem depois da recusa</div>' : ''}
       ${parecido ? `<div class="cx-parecido">Mesmo telefone de <b>${esc(parecido.nome)}</b> <button class="btn-secondary" data-faz="junta" data-cliente="${esc(parecido.id)}">Juntar a este</button></div>` : ''}
       <div class="cx-bts"><button class="btn-secondary" data-faz="ver">Ver mensagens</button>${aba === 'decidir' ? '<button class="btn-primary" data-faz="aceita">Virar cliente</button><button class="btn-secondary" data-faz="busca">Juntar a um cliente</button><button class="btn-secondary" data-faz="recusa">Recusar</button>'
         : aba === 'recusadas' ? '<button class="btn-secondary" data-faz="reabre">Voltar para decidir</button>' : `${cli ? '<button class="btn-secondary" data-faz="ficha">Abrir ficha</button>' : ''}<button class="btn-secondary" data-faz="desliga">Separar do cliente</button>`}</div>

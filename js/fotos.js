@@ -52,11 +52,12 @@ export async function escolherFotos(campo) {
 }
 export const lendoFotos = () => lendo > 0;
 // sobe as novas; se uma falhar, tira as que ja subiram e avisa quem chamou. -> { caminhos, novas }
-export async function subirFotos(imovelId) {
-  const novas = [], caminhos = [];
-  for (const f of naTela) {
+export async function subirFotos(imovelId, dono, conta) {
+  const novas = [], caminhos = [], lista = [...naTela], total = lista.filter(f => !f.caminho).length;
+  for (const f of lista) {
     if (f.caminho) { caminhos.push(f.caminho); continue; }
-    const c = `${S.currentUser.id}/${imovelId}/${crypto.randomUUID()}.jpg`;
+    conta(novas.length + 1, total);
+    const c = `${dono}/${imovelId}/${crypto.randomUUID()}.jpg`;
     const { error } = await pastaFotos().upload(c, f.blob, { contentType: 'image/jpeg' });
     if (error) { console.error('foto:', error.message); await apagarFotos(novas); throw new Error('foto'); }
     novas.push(c); caminhos.push(c);

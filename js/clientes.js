@@ -1,13 +1,13 @@
 // Sala: clientes. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
 import { S } from './estado.js';
 import { SB_KEY, SB_URL } from './config.js';
-import { valorBR, avClr, bCl, bGr, bPot, bPr, bSt, buildWA, esc, escObj, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, setLayout, showConfirm, showToast } from './utilidades.js';
+import { soMudou, valorBR, avClr, bCl, bGr, bPot, bPr, bSt, buildWA, esc, escObj, calcClassif, calcGarg, calcPrio, calcScore, getDias, getRows, goTo, initials, sc2c, setLayout, showConfirm, showToast } from './utilidades.js';
 import { renderDash } from './painel.js';
 import { renderCliSel, renderVisitas, visFromSB } from './agenda.js';
 import { renderDests } from './email.js';
 import { loadImoveis, renderMatches } from './imoveis.js';
 import { HIST_TYPES, renderInteractions, renderNotes } from './atendimento.js';
-import { esquecerPergunta, guardarFicha } from './ficha.js';
+import { esquecerPergunta, guardarFicha, travarFicha } from './ficha.js';
 import { tabelaClientes, tabelaVisitas } from './tabelas.js';
 import { renderImoveis } from './imoveis.js';
 import { renderReativacao } from './reativacao.js';
@@ -16,7 +16,7 @@ import { valorDigitado } from './imoveis.js';
 import { TIPOS, textoDorms, textoValor } from './perfil.js';
 import { perguntarRepetido } from './repetidos.js';
 import { juntarConversa, renderCaixa, renderConversasDoCliente } from './caixa.js';
-import { carregarLembretes, formLembrete, renderLembretesDoCliente } from './lembretes.js';
+import { atualizarLembretes, carregarLembretes, formLembrete, renderLembretesDoCliente } from './lembretes.js';
 
 
 
@@ -87,8 +87,16 @@ export const toSB = c => ({
 
 
 // ======= SUPABASE CRUD =======
-export const sbSaveClient = async (c) => {
-  const { error } = await tabelaClientes().upsert(toSB(c), { onConflict: 'id' });
+// antes = a ficha como abriu: grava so o que mudou, e o cliente continua do corretor dele
+export const sbSaveClient = async (c, antes) => {
+  let r;
+  if(antes) {
+    const muda = soMudou(toSB(antes), toSB(c));   // nada mudou: grava o nome, para contar como ficha atualizada hoje
+    r = await tabelaClientes().update(Object.keys(muda).length ? muda : { nome: c.nome }).eq('id', c.id).select('*');
+    if(!r.error && !r.data?.length) return { message: 'este cliente já não existe. Veja na Lixeira' };
+    if(!r.error && r.data[0].id === c.id) Object.assign(c, fromSB(r.data[0]));
+  } else r = await tabelaClientes().upsert(toSB(c), { onConflict: 'id' });
+  const { error } = r;
   if(error) { console.error('sbSaveClient:', error.message); S.sbOnline=false; if(typeof atualizarIndicador==='function') atualizarIndicador(); return error; }
   S.sbOnline=true; if(typeof atualizarIndicador==='function') atualizarIndicador();
   return null;
@@ -298,7 +306,7 @@ export function renderA(){
       <td style="font-size:11px;color:var(--text2)">${c.momento||'—'}</td>
       <td style="font-size:11px;color:var(--gold)">${c.local||'—'}</td>
       <td style="text-align:center"><button onclick="showNotaPopup('${c.id}')" style="background:none;border:none;cursor:pointer;font-size:15px;padding:2px 4px;line-height:1;border-radius:4px;transition:transform .15s" title="${(c.obs&&c.obs.trim())?'Ver nota':'Sem nota — clique para editar'}" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform=''">${(c.obs&&c.obs.trim())?'🟢':'🔴'}</button></td>
-      <td><div style="display:flex;gap:4px"><button class="act-btn" onclick="openModal('${c.id}')">✏️</button><button class="del-btn" onclick="deleteClient('${c.id}')">🗑</button></div></td>
+      <td><div style="display:flex;gap:4px"><button class="act-btn" onclick="abrirFicha('${c.id}')" title="Ficha e lembretes" aria-label="Abrir a ficha e os lembretes">⏰</button><button class="act-btn" onclick="openModal('${c.id}')">✏️</button><button class="del-btn" onclick="deleteClient('${c.id}')">🗑</button></div></td>
     </tr>`;
   }).join('') + (rows.length>lim?`<tr><td colspan="15">${botaoMais(rows.length,lim)}</td></tr>`:'');
 }
@@ -334,6 +342,7 @@ export function renderB(){
             <div class="kcard-score"><div class="kdot" style="background:${scc}"></div><span class="kscore" style="color:${scc}">${sc}</span><span class="kdays" style="background:${d>=15?'#7f1d1d20':'#064e3b20'};color:${d>=15?'var(--red)':'var(--green)'}">${d}d</span></div>
             <div style="display:flex;align-items:center;gap:4px">
               ${wl?`<a class="wa-pill" href="${wl}" target="_blank" style="font-size:10px;padding:3px 7px" onclick="event.stopPropagation()">💬 WA</a>`:''}
+              <button class="kcard-del" onclick="event.stopPropagation();abrirFicha('${c.id}')" title="Ficha e lembretes" aria-label="Abrir a ficha e os lembretes">⏰</button>
               <button class="kcard-del" onclick="event.stopPropagation();deleteClient('${c.id}')" title="Deletar cliente">🗑️</button>
             </div>
           </div>
@@ -476,7 +485,7 @@ export function selectClient(id){
         <div class="hist-timeline" id="hist-list-${c.id}"></div>
       </div>
     </div>`;
-  renderLembretesDoCliente(c.id);
+  renderLembretesDoCliente(c.id);atualizarLembretes();
   renderConversasDoCliente(c.id);
   renderNotes(c.id);
   renderInteractions(c.id);
@@ -487,11 +496,12 @@ export function selectClient(id){
 // de qualquer tela para a ficha do cliente
 export function abrirFicha(id){
   if(!S.DB.some(c=>c.id===id)){showToast('Não achei este cliente.','error');return;}
-  if(S.curLayout!=='c')setLayout('c');
-  goTo('clientes');selectClient(id);
+  goTo('clientes');
+  if(S.curLayout!=='c'){const era=S.curLayout;setLayout('c',false);S.layoutAntes=era;}
+  selectClient(id);
 }
 
-export function closeDetail(){document.getElementById('detail-pane').classList.remove('open');S.activeClient=null;}
+export function closeDetail(){document.getElementById('detail-pane').classList.remove('open');S.activeClient=null;if(S.layoutAntes)setLayout(S.layoutAntes);}
 
 export async function deleteClient(id){
   const c = S.DB.find(x=>x.id===id);
@@ -532,7 +542,7 @@ export function openModal(id){
   document.getElementById('wa-prev').innerHTML='';
   ['cv-score','cv-class','cv-prio','cv-garg'].forEach(i=>document.getElementById(i).textContent='—');
   if(id){
-    const c=S.DB.find(x=>x.id===id);
+    const c=S.antesCliente=S.DB.find(x=>x.id===id);
     if(c){
       document.getElementById('f-data').value=c.data||'';document.getElementById('f-nome').value=c.nome||'';
       document.getElementById('f-tel').value=c.telefone||'';document.getElementById('f-email').value=c.email||'';
@@ -586,25 +596,25 @@ export async function saveClient(mesmoRepetido){
   const procura=lerProcura(); if(!procura) return;
   if(!S.editId&&mesmoRepetido!==true&&perguntarRepetido()) return;
   S.salvandoCliente=true;
-  try { await gravarFicha(procura); } finally { S.salvandoCliente=false; }
+  travarFicha('modal-overlay',true);
+  try { await gravarFicha(procura); } finally { S.salvandoCliente=false; travarFicha('modal-overlay',false); }
 }
 async function gravarFicha(procura){
-  const conversa=S.conversaPendente;
+  const conversa=S.conversaPendente,antes=S.editId?S.antesCliente:null;
   let nome=document.getElementById('f-nome').value.trim();
   if(!nome) nome = 'Lead sem nome';
   const now=new Date().toISOString();
-  const data={id:S.editId||crypto.randomUUID(),data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),...procura,lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
-  const originalDB=[...S.DB];
-  if(S.editId)S.DB=S.DB.map(c=>c.id===S.editId?data:c);else S.DB.push(data);
-  const saveErr=await sbSaveClient(data);
-  if(saveErr){ S.DB=originalDB; showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
+  const data={id:S.editId||crypto.randomUUID(),userId:antes?.userId||S.currentUser?.id||null,data:document.getElementById('f-data').value,nome,telefone:document.getElementById('f-tel').value.trim(),email:document.getElementById('f-email').value.trim(),origem:document.getElementById('f-origem').value,mercado:document.getElementById('f-mercado').value,imovelOrigem:document.getElementById('f-imorig').value.trim(),imovelAtual:document.getElementById('f-imatual').value.trim(),status:document.getElementById('f-status').value,potencial:document.getElementById('f-pot').value,momento:document.getElementById('f-momento').value,motivo:document.getElementById('f-motivo').value,objecao:document.getElementById('f-objecao').value,decisor:document.getElementById('f-decisor').value,sinais:getChips('g-sinal'),contatos:getChips('g-contato'),local:getLocal(),obs:document.getElementById('f-obs').value.trim(),...procura,lastEdit:now,createdAt:S.editId?(S.DB.find(x=>x.id===S.editId)||{}).createdAt||now:now};
+  const saveErr=await sbSaveClient(data,antes);
+  if(saveErr){ showToast('❌ Erro ao salvar: '+saveErr.message,'error'); return; }
+  S.DB=S.DB.some(c=>c.id===data.id)?S.DB.map(c=>c.id===data.id?data:c):[...S.DB,data];
   closeModal();renderAll();renderDash();renderDests();renderCliSel();
   if(S.curLayout==='c') selectClient(data.id);
   if(conversa){
     if(!await juntarConversa(conversa,data.id)) showToast('Cliente salvo, mas a conversa não foi junta. Em Conversas, use "Juntar a um cliente".','error',7000);
     return;
   }
-  showToast((S.editId?'Atualizado!':'Cliente salvo!')+(noMercado(data)?'':` Está em ${data.mercado}: mude a chave do topo para ver.`),'success');
+  showToast((antes?'Atualizado!':'Cliente salvo!')+(noMercado(data)?'':` Está em ${data.mercado}: mude a chave do topo para ver.`),'success');
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.

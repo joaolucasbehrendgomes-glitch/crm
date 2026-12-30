@@ -46,14 +46,15 @@ test('lead novo: o canal do Paraguai marca Paraguai; canal neutro segue a chave;
 test('editar guarda o mercado e a origem que o agente gravou, mesmo fora da lista', async ({ page }) => {
   const t = base(); t.clientes[2].origem = 'joaolucas-paraguay.pages.dev'; const r = await abrir(page, t);
   await page.evaluate(() => { openModal('p1'); }); await expect(page.locator('#f-origem')).toHaveValue('joaolucas-paraguay.pages.dev'); await page.evaluate(() => saveClient());
-  await expect.poll(() => r.escritas.filter(e => e.tabela === 'clientes').map(e => [e.corpo.mercado, e.corpo.origem])).toEqual([['Paraguai', 'joaolucas-paraguay.pages.dev']]);
+  await expect.poll(() => r.escritas.filter(e => e.tabela === 'clientes').map(e => Object.keys(e.corpo))).toEqual([['nome']]);   // so vai o que mudou: mercado e origem ficam como estavam
+  expect(await page.evaluate(() => { const c = DB.find(x => x.id === 'p1'); return [c.mercado, c.origem]; })).toEqual(['Paraguai', 'joaolucas-paraguay.pages.dev']);
   await page.evaluate(() => openModal()); await expect(page.locator('#f-origem')).toHaveValue(''); await expect(page.locator('#f-origem [data-extra]')).toHaveCount(0);
 });
 test('imovel: grava o mercado, nao mostra R$ no Paraguai, e so combina com lead do mesmo mercado', async ({ page }) => {
   const r = await abrir(page); await page.evaluate(() => { goTo('imoveis'); }); await expect(page.locator('#im-list')).toContainText('R$ 100'); await chave(page, 'Paraguai');
   await expect(page.locator('#im-list')).toContainText('Valor: 100'); await expect(page.locator('#im-list')).not.toContainText('R$');
-  await page.evaluate(() => { openImovelModal('ip'); }); await expect(page.locator('#im-mercado')).toHaveValue('Paraguai'); await page.evaluate(() => saveImovel());
-  await expect.poll(() => r.escritas.filter(e => e.tabela === 'imoveis').map(e => e.corpo.mercado)).toEqual(['Paraguai']);
+  await page.evaluate(() => { openImovelModal('ip'); }); await expect(page.locator('#im-mercado')).toHaveValue('Paraguai'); await page.fill('#im-obs', 'nova'); await page.evaluate(() => saveImovel());
+  await expect.poll(() => r.escritas.filter(e => e.tabela === 'imoveis').map(e => e.corpo)).toEqual([{ obs: 'nova' }]); expect(await page.evaluate(() => IMOVEIS.find(x => x.id === 'ip').mercado)).toBe('Paraguai');
   await page.evaluate(() => { goTo('clientes'); selectClient('p1'); }); await expect(page.locator('#match-list-p1')).not.toContainText('Predio ib');
 });
 test('quem foi desmarcado no e-mail continua desmarcado depois de trocar a chave', async ({ page }) => {
@@ -75,7 +76,7 @@ test('computador: foto', async ({ page }) => { test.skip(!process.env.FOTO); awa
 test('chave no Paraguai: canal do Brasil grava Brasil; trocar para canal neutro guarda a escolha', async ({ page }) => {
   const r = await abrir(page); await chave(page, 'Paraguai'); const m = page.locator('#f-mercado'), gravou = () => r.escritas.filter(e => e.tabela === 'clientes').map(e => e.corpo.origem + '/' + e.corpo.mercado);
   for (const o of ['WhatsApp 47', 'Instagram @joaolucasjurere', 'Facebook Brasil', 'Site Brasil']) { await page.evaluate(() => openModal()); await page.locator('#f-origem').selectOption(o); await expect(m).toHaveValue('Brasil'); await page.locator('#f-nome').fill('n ' + o); await page.evaluate(() => saveClient()); await expect.poll(gravou).toContain(o + '/Brasil'); }
-  await page.evaluate(() => openModal('p1')); await expect(m).toBeDisabled(); await page.locator('#f-origem').selectOption('Indicação'); await expect(m).toHaveValue('Paraguai'); await expect(m).toBeEnabled(); await page.evaluate(() => saveClient()); await expect.poll(gravou).toContain('Indicação/Paraguai');
+  await page.evaluate(() => openModal('p1')); await expect(m).toBeDisabled(); await page.locator('#f-origem').selectOption('Indicação'); await expect(m).toHaveValue('Paraguai'); await expect(m).toBeEnabled(); await page.evaluate(() => saveClient()); await expect.poll(gravou).toContain('Indicação/undefined'); expect(await page.evaluate(() => DB.find(x => x.id === 'p1').mercado)).toBe('Paraguai');   // o mercado nao mudou, entao nem vai
 });
 test('reativacao: mesmo e-mail nos dois mercados grava com a chave em qualquer um', async ({ page }) => {
   const t = base(); t.clientes = [lead('p1', 'Paraguai', { email: 'g@exemplo.test' }), lead('b1', 'Brasil', { email: 'g@exemplo.test', potencial: 'Forte', telefone: '48 98888-0000', data_lead: '2026-12-01', momento: 'Quer comprar' })]; const r = await abrir(page, t);

@@ -1,0 +1,56 @@
+// Defeitos achados pelo segundo agente nos 6 essenciais: cada um tem aqui o seu teste.
+const { test, expect } = require('@playwright/test'); const { preparar } = require('./helpers');
+const EU = '00000000-0000-4000-8000-000000000001', PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'), arq = n => ({ name: n, mimeType: 'image/png', buffer: PNG });
+const cli = (id, nome, x = {}) => ({ id, user_id: EU, nome, status: 'Novo Lead', mercado: 'Brasil', created_at: '2026-01-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z', ...x }), imo = (id, x = {}) => ({ id, user_id: EU, nome: 'Imovel ' + id, tipo: 'Casa', bairro: 'Centro', valor: 1000000, created_at: '2026-12-01T10:00:00Z', ...x });
+async function abrir(page, t, tela, antes) { t = { clientes: [cli('c1', 'Bruna Teste')], ...t }; const r = await preparar(page, { tabelas: t }); if (antes) await antes(); await page.goto('/index.html'); await expect.poll(() => page.evaluate(() => DB.length)).toBe(t.clientes.length); await expect(page.locator('#login-screen')).toHaveClass(/hidden/); await expect.poll(() => page.evaluate(() => IMOVEIS.length)).toBe((t.imoveis || []).length); if (tela) await page.evaluate(x => goTo(x), tela); return r; }
+const gravou = (r, t, m) => r.escritas.filter(e => e.tabela === t && (!m || e.metodo === m)).map(e => [].concat(e.corpo)[0]);
+
+test('fotos subindo: a ficha fica travada, nada se perde e nada fecha', async ({ page }) => {
+  const r = await abrir(page, { imoveis: [imo('A', { fotos: ['p/1.jpg', 'p/2.jpg'] }), imo('B')] }, 'imoveis'); let solta; const espera = new Promise(s => { solta = s; });
+  await page.route('**/storage/v1/object/imoveis-fotos/**', async x => { if (x.request().method() === 'POST') await espera; return x.fallback(); });
+  await page.evaluate(() => openImovelModal('A')); await page.locator('#im-fotos-campo').setInputFiles([arq('n.png')]); await expect(page.locator('.foto-item')).toHaveCount(3); await page.locator('#im-salvar').click(); await expect(page.locator('#im-salvar')).toHaveText('Enviando foto 1 de 1...');
+  await page.keyboard.press('Escape'); await page.mouse.click(3, 3); await page.locator('[data-tira="0"]').click({ force: true, timeout: 1000 }).catch(() => {}); await expect(page.locator('#sair-overlay')).not.toHaveClass(/open/); await expect(page.locator('#imovel-modal-overlay')).toHaveClass(/open/); await expect(page.locator('.foto-item')).toHaveCount(3);
+  solta(); await expect(page.locator('#imovel-modal-overlay')).not.toHaveClass(/open/); expect(gravou(r, 'imoveis')).toHaveLength(1); expect(gravou(r, 'imoveis')[0].fotos).toEqual(['p/1.jpg', 'p/2.jpg', expect.stringContaining('/A/')]); expect(await page.evaluate(() => IMOVEIS.map(i => i.id).sort())).toEqual(['A', 'B']);
+  await page.evaluate(() => openImovelModal('B')); await expect(page.locator('#im-salvar')).toHaveText(/Salvar/); await page.locator('#im-obs').fill('livre de novo'); await page.locator('#im-salvar').click(); await expect.poll(() => gravou(r, 'imoveis')[1]).toEqual({ obs: 'livre de novo' });
+});
+test('aba aberta ha tempo: grava so o que mudou, e junta as fotos dos dois aparelhos', async ({ page }) => {
+  const im = imo('A', { fotos: ['p/1.jpg', 'p/2.jpg'] }), t = { imoveis: [im], clientes: [cli('c1', 'Bruna Teste', { user_id: 'outro-corretor', obs: 'x' })] }; const r = await abrir(page, t, 'imoveis'); Object.assign(im, { situacao: 'Vendido', fotos: ['p/2.jpg', 'p/3.jpg'] });
+  await page.evaluate(() => openImovelModal('A')); await page.locator('#im-obs').fill('nova'); await page.locator('#im-salvar').click(); await expect.poll(() => gravou(r, 'imoveis')).toEqual([{ obs: 'nova' }]); await expect(page.locator('#imovel-modal-overlay')).not.toHaveClass(/open/);
+  await page.evaluate(() => openImovelModal('A')); await page.locator('#im-fotos-campo').setInputFiles([arq('n.png')]); await expect(page.locator('.foto-item')).toHaveCount(3); await page.locator('#im-salvar').click(); await expect.poll(() => gravou(r, 'imoveis')[1]).toEqual({ fotos: ['p/2.jpg', expect.stringContaining(EU + '/A/'), 'p/3.jpg'] });
+  await page.evaluate(() => openModal('c1')); await page.locator('#f-obs').fill('y'); await page.evaluate(() => saveClient()); expect(gravou(r, 'clientes')).toEqual([{ obs: 'y' }]); expect(await page.evaluate(() => DB[0].userId)).toBe('outro-corretor'); await expect(page.locator('#toast')).toContainText('Atualizado');
+});
+test('editar o que ja foi apagado em outro aparelho avisa, e a ficha continua aberta', async ({ page }) => {
+  await abrir(page, { imoveis: [imo('A')] }, 'imoveis'); for (const t of ['imoveis', 'clientes']) await page.route(`**/rest/v1/${t}*`, x => x.request().method() === 'PATCH' ? x.fulfill({ status: 200, contentType: 'application/json', json: [] }) : x.fallback());
+  await page.evaluate(() => openImovelModal('A')); await page.locator('#im-obs').fill('z'); await page.locator('#im-salvar').click(); await expect(page.locator('#toast')).toContainText('já não existe'); await expect(page.locator('#imovel-modal-overlay')).toHaveClass(/open/); await expect(page.locator('#im-obs')).toHaveValue('z'); await page.evaluate(() => closeImovelModal());
+  await page.evaluate(() => { openModal('c1'); document.getElementById('f-obs').value = 'w'; return saveClient(); }); await expect(page.locator('#modal-overlay')).toHaveClass(/open/); await expect(page.locator('#f-obs')).toHaveValue('w');
+});
+test('juntar a este: pergunta antes de largar o que foi digitado', async ({ page }) => {
+  const r = await abrir(page, { clientes: [cli('c1', 'Bruna Teste', { telefone: '48999991234' })], conversas: [{ id: 'v1', user_id: EU, canal: 'whatsapp', contato_nome: 'Bru', contato_telefone: '5548999991234', mercado: 'Brasil', created_at: '2026-12-01T10:00:00Z', ultima_mensagem_em: '2026-12-01T10:00:00Z' }] }, 'conversas');
+  await page.getByRole('button', { name: 'Virar cliente' }).click(); await page.locator('#f-obs').fill('digitei isto'); await page.evaluate(() => saveClient()); await page.locator('#repetido-lista button').click(); await expect(page.locator('#sair-overlay')).toHaveClass(/open/); expect(r.escritas).toEqual([]); await page.locator('#sair-ficar').click(); await expect(page.locator('#f-obs')).toHaveValue('digitei isto');
+  await page.evaluate(() => saveClient()); await page.locator('#repetido-lista button').click(); await page.locator('#sair-sim').click(); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(r.escritas.map(e => e.corpo)).toEqual([{ p_conversa_id: 'v1', p_cliente_id: 'c1' }]);
+});
+test('compativeis: so o tipo ja basta; muito fora do valor nao aparece', async ({ page }) => {
+  await abrir(page, { clientes: [cli('c1', 'Bruna', { procura_tipos: ['Casa'] }), cli('c2', 'Caio', { procura_tipos: ['Casa'], procura_valor_max: 500000, procura_regiao: 'Centro' })], imoveis: [imo('A', { valor: 9000000 })] });
+  await page.evaluate(() => abrirFicha('c1')); await expect(page.locator('#match-list-c1 .match-card')).toHaveCount(1); await page.evaluate(() => abrirFicha('c2')); await expect(page.locator('#match-list-c2 .match-card')).toHaveCount(0);
+});
+test('lembretes: leitura que falhou se recupera ao abrir o painel', async ({ page }) => {
+  let falha = true; await abrir(page, { lembretes: [{ id: 'l1', user_id: EU, cliente_id: 'c1', texto: 'Ligar ja', quando: new Date(Date.now() + 36e5).toISOString() }] }, null, () => page.route('**/rest/v1/lembretes*', x => falha ? x.fulfill({ status: 500, contentType: 'application/json', json: { message: 'x' } }) : x.fallback()));
+  await expect(page.locator('#dash-lembretes')).toContainText('Não consegui'); falha = false; await page.evaluate(() => goTo('dashboard')); await expect(page.locator('#dash-lembretes')).toContainText('Ligar ja');
+});
+test('layouts A e B: o botao abre a ficha com lembretes, e o layout escolhido volta', async ({ page }) => {
+  await abrir(page, {}, 'clientes'); for (const l of ['a', 'b']) {
+    await page.evaluate(x => setLayout(x), l); await page.locator(`#vc-${l} [aria-label="Abrir a ficha e os lembretes"]`).first().click(); await expect(page.locator('#lem-texto-c1')).toBeVisible(); await expect(page.locator('#modal-overlay')).not.toHaveClass(/open/); expect(await page.evaluate(() => localStorage.getItem('crm_layout'))).toBe(l);
+    await page.evaluate(() => goTo('clientes')); await expect(page.locator('#vc-' + l)).toBeVisible(); await expect(page.locator('#vc-c')).toBeHidden(); }
+});
+test('telefone com (0) e do Paraguai com 0 contam como o mesmo', async ({ page }) => {
+  await abrir(page, { clientes: [cli('c1', 'A', { telefone: '+55 (0)48 99999-1234' }), cli('c2', 'B', { telefone: '+595 (0)981 123456' })] });
+  expect(await page.evaluate(async () => { const { repetidos } = await import('./js/repetidos.js'); return ['48999991234', '+595 981 123456', '0981 123456', '47999991234'].map(telefone => repetidos({ telefone }).map(x => x.c.id).join()); })).toEqual(['c1', 'c2', 'c2', '']);
+});
+test('recusada que escreve de novo aparece marcada', async ({ page }) => {
+  const v = (id, x) => ({ id, user_id: EU, canal: 'whatsapp', contato_nome: id, mercado: 'Brasil', recusada_em: '2026-12-02T10:00:00Z', created_at: '2026-12-01T10:00:00Z', ...x }); await abrir(page, { conversas: [v('v1', { ultima_mensagem_em: '2026-12-03T10:00:00Z' }), v('v2', { ultima_mensagem_em: '2026-12-01T10:00:00Z' })] }, 'conversas');
+  await page.getByRole('button', { name: /Recusadas \(2\) 🔔/ }).click(); await expect(page.locator('.cx-item').filter({ hasText: 'depois da recusa' })).toHaveCount(1);
+});
+test('imoveis abertos logo no inicio ja trazem o proprietario', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pwa_dismissed', '1')); await preparar(page, { tabelas: { clientes: [cli('c1', 'Bruna')], imoveis: [imo('A')], imovel_proprietarios: [{ imovel_id: 'A', nome: 'Dono Teste', telefone: '48999990000' }] } }); await page.route('**/rest/v1/imovel_proprietarios*', async x => { await new Promise(s => setTimeout(s, 700)); return x.fallback(); });
+  await page.goto('/index.html'); await expect.poll(() => page.evaluate(() => DB.length)).toBe(1); await page.evaluate(() => goTo('imoveis')); await expect(page.locator('.im-prop')).toContainText('Dono Teste');
+});

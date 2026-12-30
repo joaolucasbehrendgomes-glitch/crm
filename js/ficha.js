@@ -9,9 +9,13 @@ const lerFicha = id => JSON.stringify([
   [...el(id).querySelectorAll('.chip.on,.lchip.on')].map(c => c.dataset.v),
 ]);
 
+// enquanto salva, a ficha nao aceita toque, tecla nem fechar: o que se mexesse ali se perderia
+export function travarFicha(id, trava) { el(id).toggleAttribute('data-salvando', trava); [...el(id).children].forEach(f => { f.inert = trava; }); }
+
 export function guardarFicha(id) { abertas[id] = lerFicha(id); }
 
 export function sairDaFicha(id, fechar) {
+  if(el(id).hasAttribute('data-salvando')) return;
   if(abertas[id] === undefined || abertas[id] === lerFicha(id)) { fechar(); return; }
   aoSair = fechar;
   focoAntes = document.activeElement;

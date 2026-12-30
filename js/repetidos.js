@@ -10,8 +10,9 @@ const nomeLimpo = n => semAcento(n || '').replace(/[^a-z0-9]+/g, ' ').trim();
 const emailLimpo = e => String(e || '').trim().toLowerCase();
 // "+55 (48) 99999-0000", "48 9999-0000" e "99990000" sao a mesma pessoa; DDD diferente nao e. O campo pode ter dois numeros.
 export function telefones(t) {
-  return String(t || '').split(/[/;,|]|\s(?:e|ou)\s/i).map(p => {
+  return String(t || '').replace(/\(0\)/g, '').split(/[/;,|]|\s(?:e|ou)\s/i).map(p => {
     let d = p.replace(/\D/g, '').replace(/^0+/, '');
+    d = d.replace(/^5950/, '595');
     if (/^55\d{10,11}$/.test(d)) d = d.slice(2);
     return d.length >= 8 ? { fim: d.slice(-8), ddd: d.length === 10 || d.length === 11 ? d.slice(0, 2) : d.length > 11 ? d.slice(0, -8) : '' } : null;
   }).filter(Boolean);
@@ -44,8 +45,9 @@ export function perguntarRepetido() {
   el('repetido-lista').innerHTML = r.slice(0, 5).map(({ c, por }) => `<div class="rep-item"><div><b>${esc(c.nome)}</b><div class="ait-sub">${esc([c.telefone, c.email, c.status].filter(Boolean).join(' · '))}</div><div class="ait-sub">${porque({ por })}</div></div>
     <button class="btn-secondary" data-id="${esc(c.id)}">${conversa ? 'Juntar a este' : 'Abrir ficha'}</button></div>`).join('') + (r.length > 5 ? `<div class="ait-sub">e mais ${r.length - 5}</div>` : '');
   el('repetido-lista').querySelectorAll('button').forEach(b => b.onclick = async () => {
-    if (conversa) { b.disabled = true; if (await juntarConversa(conversa, b.dataset.id)) { fecharRepetido(); closeModal(); } else b.disabled = false; return; }
-    fecharRepetido(); sairDaFicha('modal-overlay', () => { closeModal(); abrirFicha(b.dataset.id); });
+    fecharRepetido();
+    if (conversa) { sairDaFicha('modal-overlay', async () => { if (await juntarConversa(conversa, b.dataset.id)) closeModal(); }); return; }
+    sairDaFicha('modal-overlay', () => { closeModal(); abrirFicha(b.dataset.id); });
   });
   el('repetido-overlay').classList.add('open'); el('repetido-voltar').focus();
   return true;

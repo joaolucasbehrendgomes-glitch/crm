@@ -11,11 +11,17 @@ import { renderCampanhas } from './campanhas.js';
 import { doMercado, mercadoDe, noMercado } from './mercado.js';
 import { renderAll } from './clientes.js';
 import { renderCaixa } from './caixa.js';
+import { atualizarLembretes } from './lembretes.js';
 import { renderLixeira } from './lixeira.js';
 import { textoDorms, textoValor } from './perfil.js';
 
 
 
+// so o que mudou desde que a ficha abriu: uma aba aberta ha tempo nao apaga o que outro aparelho gravou
+export function soMudou(antes, depois, fora = ['id', 'user_id', 'created_at']) {
+  const t = v => v == null ? '' : typeof v === 'object' ? (v.length === 0 ? '' : JSON.stringify(v)) : String(v);
+  return Object.fromEntries(Object.entries(depois).filter(([k, v]) => !fora.includes(k) && t(v) !== t(antes[k])));
+}
 // ======= TEXTO SEGURO NA TELA =======
 // Todo dado digitado ou vindo de fora passa por aqui antes de entrar em HTML. Nunca gravar o resultado no banco.
 export const esc = v => typeof v === 'string' ? v.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])) : v;
@@ -114,7 +120,8 @@ export function goTo(n){
   document.getElementById('nav-'+n).classList.add('active');
   const bn=document.getElementById('bnav-'+n);if(bn)bn.classList.add('active');
   closeSidebar();
-  if(n==='dashboard')renderDash();
+  if(n==='clientes'&&S.layoutAntes)setLayout(S.layoutAntes);
+  if(n==='dashboard'){renderDash();atualizarLembretes();}
   if(n==='imoveis')renderImoveis();
   if(n==='email'){initEmail();renderReativacao().then(renderCliques);renderSegundo();}
   if(n==='campanhas')renderCampanhas();
@@ -127,9 +134,9 @@ export function closeSidebar(){document.getElementById('sidebar').classList.remo
 // ======= THEME =======
 export function toggleThemeDropdown(){document.getElementById('theme-dropdown').classList.toggle('hidden');}
 
-export function setLayout(l){
+export function setLayout(l,lembrar=true){   // lembrar=false: so para mostrar uma ficha; o layout escolhido continua sendo o dele
   S.curLayout=l;
-  localStorage.setItem('crm_layout',l);
+  if(lembrar){localStorage.setItem('crm_layout',l);S.layoutAntes=null;}
   // Update body class
   document.body.classList.remove('layout-a','layout-b','layout-c');
   document.body.classList.add('layout-'+l);

@@ -2,8 +2,8 @@
 import { doMercado, mercadoDe, mercadoPadrao } from './mercado.js';
 import { S } from './estado.js';
 
-import { avClr, buildWA, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
-import { esquecerPergunta, guardarFicha } from './ficha.js';
+import { soMudou, avClr, buildWA, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
+import { travarFicha, esquecerPergunta, guardarFicha } from './ficha.js';
 import { tabelaImoveis, tabelaProprietarios } from './tabelas.js';
 import { cabeNoValor, combinaTipo } from './perfil.js';
 import { abrirFotos, apagarFotos, fotosTiradas, lendoFotos, pintarFotos, subirFotos } from './fotos.js';
@@ -73,7 +73,7 @@ export function calcMatch(lead, imovel) {
   // --- Tipo --- (procura casa: fazenda nem aparece)
   const tipo = combinaTipo(lead.procuraTipos, imovel.tipo);
   if(tipo === 'outro') return { score: 0, reasons };
-  if(tipo) { score += tipo === 'igual' ? 15 : 7; reasons.push('🏠 ' + imovel.tipo); }
+  if(tipo) { score += tipo === 'igual' ? 20 : 10; reasons.push('🏠 ' + imovel.tipo); }
 
   // --- Localização --- (a regiao que procura; sem ela, o Local da ficha)
   const leadLocal = (lead.procuraRegiao || lead.local || '').toLowerCase();
@@ -95,8 +95,9 @@ export function calcMatch(lead, imovel) {
   }
 
   // --- Valor ---
-  if((lead.procuraValorMin != null || lead.procuraValorMax != null) && imovel.valor) {
+  if((lead.procuraValorMin != null || lead.procuraValorMax != null) && parseVal(imovel.valor)) {
     const cabe = cabeNoValor(lead, parseVal(imovel.valor));
+    if(cabe === 'fora') return { score: 0, reasons: [] };   // mais de 20% fora da faixa: nao oferece
     if(cabe === 'cabe') { score += 30; reasons.push('💰 Faixa de valor'); }
     else if(cabe === 'perto') { score += 10; reasons.push('💰 Valor próximo'); }
   } else if(lead.imovelAtual && imovel.valor) {
@@ -177,8 +178,7 @@ export function renderMatches(clientId) {
 }
 
 
-export const sbSaveImovel = async (im) => {
-  const payload = {
+const imParaSB = im => ({
     id: im.id,
     user_id: im.userId || S.currentUser?.id || null,
     nome: im.nome||null,
@@ -203,9 +203,20 @@ export const sbSaveImovel = async (im) => {
     link: im.link||null,
     fotos: im.fotos?.length ? im.fotos : null,
     created_at: im.createdAt||new Date().toISOString()
-  };
-  const { error } = await tabelaImoveis().upsert(payload, { onConflict: 'id' });
+  });
+// antes = como estava ao abrir a ficha: grava so o que mudou. Devolve o erro, ou null; a linha como ficou vai em im.
+export const sbSaveImovel = async (im, antes) => {
+  if(!antes) {
+    const { error } = await tabelaImoveis().upsert(imParaSB(im), { onConflict: 'id' });
+    if(error) { console.error('sbSaveImovel:', error.message); return error; }
+    return null;
+  }
+  const muda = soMudou(imParaSB(antes), imParaSB(im));
+  if(!Object.keys(muda).length) return null;
+  const { data, error } = await tabelaImoveis().update(muda).eq('id', im.id).select('*');
   if(error) { console.error('sbSaveImovel:', error.message); return error; }
+  if(!data?.length) return { message: 'ele já não existe. Veja na Lixeira' };
+  if(data[0].id === im.id) Object.assign(im, imDeSB(data[0]));
   return null;
 };
 
@@ -220,10 +231,7 @@ export const sbDeleteImovel = async (id) => {
 export const podeEditarImovel = im => !!S.currentUser && !!im &&
   (im.userId === S.currentUser.id || S.currentProfile?.nivel === 'admin');
 
-export async function loadImoveis() {
-  const { data, error } = await tabelaImoveis().select('*').order('created_at', { ascending: false });
-  if(!error && data) {
-    S.IMOVEIS = data.map(r => ({
+const imDeSB = r => ({
       id: r.id, nome: r.nome||'', tipo: r.tipo||'', unidade: r.unidade||'',
       torre: r.torre||'', codigo: r.codigo||'', bairro: r.bairro||'',
       valor: r.valor||'', dorms: r.dorms||'', banheiros: r.banheiros||'',
@@ -234,13 +242,18 @@ export async function loadImoveis() {
       area: r.area_m2 == null ? null : Number(r.area_m2), situacao: r.situacao||'Disponível', link: r.link||'', fotos: r.fotos||[],
       userId: r.user_id||null,
       createdAt: r.created_at||new Date().toISOString()
-    }));
+    });
+export async function loadImoveis() {
+  // juntos: a lista nao aparece antes do proprietario
+  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999)]);
+  if(!error && data) {
+    S.IMOVEIS = data.map(imDeSB);
     S.sbOnline = true;
   } else {
     if(error) console.error('loadImoveis:', error.message);
   }
-  const p = await tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999);
   if(p.error) console.error('proprietarios:', p.error.message); else S.PROPRIETARIOS = new Map(p.data.map(r => [r.imovel_id, { nome: r.nome||'', telefone: r.telefone||'' }]));
+  if(document.getElementById('view-imoveis').classList.contains('active')) renderImoveis();
 }
 
 // "1.200", "113,26", "12 ha" (hectare = 10.000 m2). Vazio = null; nao entendeu = undefined
@@ -324,7 +337,7 @@ export function openImovelModal(id) {
   document.getElementById('im-situacao').value = 'Disponível';
   abrirFotos([]);
   if(id) {
-    const im = S.IMOVEIS.find(x=>x.id===id);
+    const im = S.antesImovel = S.IMOVEIS.find(x=>x.id===id);
     if(im) {
       document.getElementById('im-nome').value = im.nome||'';
       document.getElementById('im-tipo').value = im.tipo||'';
@@ -363,8 +376,8 @@ export function closeImovelModal() {
 
 export async function saveImovel() {
   if(S.salvandoImovel) return;
-  S.salvandoImovel = true; const b = document.getElementById('im-salvar'); b.disabled = true;
-  try { await gravarImovel(); } finally { S.salvandoImovel = false; b.disabled = false; }
+  S.salvandoImovel = true; const b = document.getElementById('im-salvar'), rotulo = b.textContent; b.disabled = true;
+  try { await gravarImovel((n, total) => { b.textContent = `Enviando foto ${n} de ${total}...`; }); } finally { S.salvandoImovel = false; b.disabled = false; b.textContent = rotulo; travarFicha('imovel-modal-overlay', false); }
 }
 // proprietario fica em tabela separada: os outros corretores leem o imovel, mas nao o telefone dele
 async function gravarProprietario(im, nome, telefone) {
@@ -375,7 +388,17 @@ async function gravarProprietario(im, nome, telefone) {
   if(nome || telefone) S.PROPRIETARIOS.set(im.id, { nome, telefone }); else S.PROPRIETARIOS.delete(im.id);
   return true;
 }
-async function gravarImovel() {
+// outro aparelho pode ter posto ou tirado fotos depois que esta ficha abriu: junta as duas mudancas
+async function juntarFotos(im, antes, tirar) {
+  if(soMudou({ f: antes.fotos }, { f: im.fotos }).f === undefined) return true;
+  const { data, error } = await tabelaImoveis().select('id,fotos').eq('id', im.id);
+  if(error) { console.error('fotos do imovel:', error.message); return false; }
+  const l = data.find(r => r.id === im.id); if(!l) return true;   // apagado: o update avisa
+  const la = l.fotos||[], eram = antes.fotos||[];
+  im.fotos = [...im.fotos.filter(c => !eram.includes(c) || la.includes(c)), ...la.filter(c => !eram.includes(c) && !im.fotos.includes(c) && !tirar.includes(c))];
+  return true;
+}
+async function gravarImovel(conta) {
   let nome = document.getElementById('im-nome').value.trim();
   if(!nome) nome = 'Imóvel sem nome';
   const valor = valorDigitado(document.getElementById('im-valor').value);
@@ -385,8 +408,8 @@ async function gravarImovel() {
   if(link === undefined) { showToast('O link precisa ser o endereço de um site','error',5000); document.getElementById('im-link').focus(); return; }
   if(lendoFotos()) { showToast('Espere as fotos terminarem de carregar','info',3000); return; }
   const propNome = document.getElementById('im-propnome').value.trim(), propTel = document.getElementById('im-proptel').value.trim(), eraEdicao = !!S.editImovelId;
-  const now = new Date().toISOString();
-  const imOriginal = S.editImovelId ? S.IMOVEIS.find(x=>x.id===S.editImovelId) : null;
+  const now = new Date().toISOString(), ficha = S.fichaImovel;
+  const imOriginal = S.editImovelId ? S.antesImovel : null;
   if(S.editImovelId && !podeEditarImovel(imOriginal)) { showToast('❌ Só quem cadastrou este imóvel pode alterá-lo','error'); return; }
   const im = {
     id: S.editImovelId||crypto.randomUUID(),
@@ -411,17 +434,18 @@ async function gravarImovel() {
     createdAt: S.editImovelId ? (S.IMOVEIS.find(x=>x.id===S.editImovelId)||{}).createdAt||now : now
   };
   let novas = [];
-  try { ({ caminhos: im.fotos, novas } = await subirFotos(im.id)); }
+  const tirar = fotosTiradas();
+  travarFicha('imovel-modal-overlay', true);
+  try { ({ caminhos: im.fotos, novas } = await subirFotos(im.id, im.userId, conta)); }
   catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Tente de novo.','error',5000); return; }
-  const tirar = fotosTiradas(), originalImoveis=[...S.IMOVEIS];
-  if(S.editImovelId) S.IMOVEIS = S.IMOVEIS.map(x=>x.id===S.editImovelId?im:x);
-  else S.IMOVEIS.push(im);
-  const imErr=await sbSaveImovel(im);
-  if(imErr){ S.IMOVEIS=originalImoveis; apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
+  if(imOriginal && !await juntarFotos(im, imOriginal, tirar)) { apagarFotos(novas); showToast('❌ Não consegui salvar. Tente de novo.','error',5000); return; }
+  const imErr=await sbSaveImovel(im, imOriginal);
+  if(imErr){ apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
+  S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
   apagarFotos(tirar);
   const propOk = await gravarProprietario(im, propNome, propTel);
-  if(!propOk) { S.editImovelId = im.id; renderImoveis(); showToast('Imóvel salvo, mas o proprietário não. Toque em Salvar de novo.','error',6000); abrirFotos(im.fotos); guardarFicha('imovel-modal-overlay'); return; }
-  closeImovelModal();
+  if(!propOk) { S.editImovelId = im.id; S.antesImovel = im; renderImoveis(); showToast('Imóvel salvo, mas o proprietário não. Toque em Salvar de novo.','error',6000); abrirFotos(im.fotos); guardarFicha('imovel-modal-overlay'); return; }
+  if(ficha === S.fichaImovel) closeImovelModal();
   renderImoveis();
   showToast(eraEdicao?'Imóvel atualizado!':'Imóvel salvo!','success');
 }
