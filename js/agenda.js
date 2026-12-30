@@ -104,13 +104,15 @@ export async function guardarResultado(){
   // vazio so vale para apagar um resultado que existe, sem texto novo escrito
   if(!resultado && (!(v.resultado||a.duvida) || (a.obs.trim() && a.obs.trim()!==v.resultadoObs))){ showToast('Escolha o resultado da visita.','error'); campoVR('res').focus(); return; }
   a.salvando=true; renderVisitas();
-  const { data, error }=await comPrazo(tabelaVisitas().update({ resultado, resultado_obs:obs }).eq('id', a.id).select('id'));
+  let pedido=tabelaVisitas().update({ resultado, resultado_obs:obs }).eq('id', a.id);
+  if(resultado) pedido=pedido.lte('data', new Date().toISOString());   // a secretaria pode ter remarcado depois que esta tela leu
+  const { data, error }=await comPrazo(pedido.select('id'));
   a.salvando=false;
   if(error || !data?.length){
     console.error('guardarResultado:', error?.message||'nada mudou');
     if(error?.prazo) a.duvida=true;
     renderVisitas(); campoVR('guardar')?.focus();
-    showToast(error?.prazo?'A internet não respondeu. Toque em Guardar de novo.':'❌ Não consegui guardar o resultado. Tente de novo.','error',5000); return;
+    showToast(error?.prazo?'A internet não respondeu. Toque em Guardar de novo.':error?'❌ Não consegui guardar o resultado. Tente de novo.':'❌ Não consegui guardar: a visita pode ter sido remarcada ou apagada. Recarregue o CRM.','error',6000); return;
   }
   if(anotando===a) anotando=null;
   trocarResultado(a.id, resultado, obs); campoVR('abrir-'+a.id)?.focus();

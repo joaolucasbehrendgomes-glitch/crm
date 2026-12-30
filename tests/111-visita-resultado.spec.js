@@ -13,7 +13,7 @@ test('so a visita que ja passou pede resultado; anotar grava so as duas colunas'
   const r = await abrir(page, [vis('A', -2), vis('B', 2)]); await expect(bt(it(page, 'B'), 'Anotar resultado')).toHaveCount(0);
   await bt(it(page, 'A'), 'Anotar resultado').click(); await expect(it(page, 'A').getByLabel('Resultado da visita')).toBeFocused(); await it(page, 'A').getByLabel('Resultado da visita').selectOption('Gostou'); await it(page, 'A').getByLabel('Observação do resultado').fill('  quer voltar  '); await bt(it(page, 'A'), 'Guardar').click();
   await expect(aviso(page)).toContainText('Resultado guardado'); await expect(it(page, 'A')).toContainText('Gostou'); await expect(it(page, 'A')).toContainText('quer voltar'); await expect(bt(it(page, 'A'), 'Guardar')).toHaveCount(0);
-  expect(muda(r).length).toBe(1); expect(muda(r)[0].corpo).toEqual({ resultado: 'Gostou', resultado_obs: 'quer voltar' }); expect(muda(r)[0].query).toContain('id=eq.A'); expect(r.escritas.length).toBe(1);
+  expect(muda(r).length).toBe(1); expect(muda(r)[0].corpo).toEqual({ resultado: 'Gostou', resultado_obs: 'quer voltar' }); expect(muda(r)[0].query).toContain('id=eq.A'); expect(muda(r)[0].query).toContain('data=lte.'); expect(r.escritas.length).toBe(1);
 });
 test('mudar vem preenchido; vazio limpa os dois; sem escolher avisa', async ({ page }) => {
   const r = await abrir(page, [vis('A', -2, { resultado: 'Ficou em dúvida', resultado_obs: XSS }), vis('B', -3)]); await expect(it(page, 'A')).toContainText(XSS); expect(await page.evaluate(() => window.furou)).toBeUndefined();
