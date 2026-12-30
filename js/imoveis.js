@@ -247,7 +247,7 @@ const imDeSB = r => ({
     });
 export async function loadImoveis() {
   // juntos: a lista nao aparece antes do proprietario
-  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999), contarDocumentos()]);
+  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999)]);
   if(!error && data) {
     S.IMOVEIS = data.map(imDeSB);
     S.sbOnline = true;
@@ -255,7 +255,9 @@ export async function loadImoveis() {
     if(error) console.error('loadImoveis:', error.message);
   }
   if(p.error) console.error('proprietarios:', p.error.message); else S.PROPRIETARIOS = new Map(p.data.map(r => [r.imovel_id, { nome: r.nome||'', telefone: r.telefone||'' }]));
-  if(document.getElementById('view-imoveis').classList.contains('active')) renderImoveis();
+  const pintar = () => { if(document.getElementById('view-imoveis').classList.contains('active')) renderImoveis(); };
+  pintar();
+  contarDocumentos().then(pintar);   // so o numero no botao: nunca segura a lista
 }
 
 // "1.200", "113,26", "12 ha" (hectare = 10.000 m2). Vazio = null; nao entendeu = undefined

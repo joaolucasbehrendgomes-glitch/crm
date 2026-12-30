@@ -23,7 +23,7 @@ export const documentosAbertos = () => el('docs-overlay').classList.contains('op
 export function fecharDocumentos() { if (subindo) { showToast('Espere o documento terminar de subir.', 'info', 3000); return; } aberto = null; pedido++; el('docs-overlay').classList.remove('open'); el('docs-lista').innerHTML = ''; }
 export function verDocumentos(id) {
   const im = S.IMOVEIS.find(x => x.id === id); if (!im || !podeEditarImovel(im)) return;
-  aberto = id; el('docs-titulo').textContent = 'Documentos · ' + im.nome; el('docs-lista').innerHTML = '<div class="cx-vazio">Abrindo...</div>';
+  aberto = id; el('docs-estado').textContent = ''; el('docs-titulo').textContent = 'Documentos · ' + im.nome; el('docs-lista').innerHTML = '<div class="cx-vazio">Abrindo...</div>';
   el('docs-overlay').classList.add('open'); el('docs-fechar').focus(); return listar();
 }
 async function listar() {

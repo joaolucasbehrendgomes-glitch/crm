@@ -36,3 +36,10 @@ test('sem a tabela no banco os imoveis continuam aparecendo', async ({ page }) =
   await abrir(page, [doc('d1', 'A')]); await page.route('**/rest/v1/imovel_documentos*', x => x.fulfill({ status: 404, contentType: 'application/json', json: { message: 'nao existe' } }));
   await page.reload(); await expect.poll(() => page.evaluate(() => IMOVEIS.length)).toBe(2); await page.evaluate(() => goTo('imoveis')); await expect(botao(page, 'A')).toHaveText('📎'); await botao(page, 'A').click(); await expect(page.locator('#docs-lista')).toContainText('Não consegui ler');
 });
+test('contagem de documentos pendurada nao esconde os imoveis; o erro de um imovel nao aparece no outro', async ({ page }) => {
+  await page.route('**/rest/v1/imovel_documentos*', () => {});
+  const t = { clientes: [], imoveis: [imo('A'), imo('B')], imovel_documentos: [] }; await page.addInitScript(() => localStorage.setItem('pwa_dismissed', '1')); await preparar(page, { tabelas: t, guardar: true }); await page.route('**/rest/v1/imovel_documentos*', () => {});
+  await page.goto('/index.html'); await expect.poll(() => page.evaluate(() => IMOVEIS.length)).toBe(2); await page.evaluate(() => goTo('imoveis')); await expect(botao(page, 'A')).toBeVisible();
+  await botao(page, 'A').click(); await page.setInputFiles('#docs-overlay input[type=file]', arq('ruim.exe')); await expect(page.locator('#docs-estado')).toContainText('ruim.exe');
+  await page.evaluate(() => { fecharDocumentos(); verDocumentos('B'); }); await expect(page.locator('#docs-estado')).toHaveText('');
+});
