@@ -17,6 +17,7 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
   const escritas = [];      // { metodo, tabela, corpo }
   const leituras = [];      // { tabela, query }
   const externas = [];      // pedidos bloqueados
+  const editadas = {};      // id -> o que ja foi editado neste teste
   if (logado) {
     await page.addInitScript(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), ['sb-acxkubuwfwdxmkrykbds-auth-token', sessaoFalsa()]);
   }
@@ -59,7 +60,7 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
         if (guardar && m === 'POST' && corpo) (tabelas[tabela] = tabelas[tabela] || []).push(...[].concat(corpo));
         // editar devolve a linha inteira ja mudada, como o banco
         const alvo = m === 'PATCH' && (tabelas[tabela] || []).find(l => 'eq.' + l.id === url.searchParams.get('id'));
-        if (alvo) return route.fulfill({ status: 200, contentType: 'application/json', json: [{ ...alvo, ...corpo }] });
+        if (alvo) return route.fulfill({ status: 200, contentType: 'application/json', json: [{ ...alvo, ...Object.assign(editadas[alvo.id] = editadas[alvo.id] || {}, corpo) }] });
         return route.fulfill({ status: m === 'DELETE' ? 204 : 201, contentType: 'application/json', json: Array.isArray(corpo) ? corpo : (corpo ? [corpo] : []) });
       }
       if (url.pathname.startsWith('/storage/v1/object/')) {   // pasta de fotos falsa
