@@ -85,7 +85,7 @@ export function aceitarConversa(c) {
 
 export function aceitarEmail(r) {
   openModal();
-  el('f-email').value = r.para; el('f-status').value = 'Novo Lead'; el('f-obs').value = r.assunto ? 'Respondeu ao e-mail: ' + r.assunto : 'Respondeu a uma campanha de e-mail';
+  el('f-email').value = r.para; el('f-status').value = 'Novo Lead'; el('f-obs').value = r.assunto ? 'Respondeu ao e-mail: ' + r.assunto : 'Pode ter respondido a uma campanha de e-mail';
   el('modal-title').textContent = 'Aprovar como lead'; window.computeAll(); avisarRepetido(); guardarFicha('modal-overlay');
 }
 
@@ -136,7 +136,7 @@ function desenhar() {
   el('cx-abas').querySelectorAll('button').forEach(b => b.onclick = () => abaConversas(b.dataset.aba));
   const todas = aba === 'decidir' ? da(aba).sort((a, b) => ordem(a) - ordem(b)) : da(aba), lista = todas.slice(0, mostrando), porId = new Map(S.DB.map(c => [c.id, c]));
   const alvo = el('cx-lista');
-  const deEmail = aba !== 'decidir' ? '' : emails.map(r => `<div class="ait cx-item" data-para="${esc(r.para)}"><div class="ait-info"><div class="ait-name">${esc(r.para)}</div><div class="ait-sub">${CANAIS.email} · ${dataHoraBR(r.em)}</div><div class="ait-sub cx-resumo">${r.assunto ? `Respondeu ao seu e-mail "${esc(r.assunto)}"` : 'Respondeu a uma campanha'}. Leia a resposta no Gmail: pode ser interesse ou pedido para sair.</div><div class="cx-bts"><button class="btn-primary" data-faz="aceita">Aprovar como lead</button><button class="btn-secondary" data-faz="recusa">Não aprovar</button></div></div></div>`).join('');
+  const deEmail = aba !== 'decidir' ? '' : emails.map(r => `<div class="ait cx-item" data-para="${esc(r.para)}"><div class="ait-info"><div class="ait-name">${esc(r.para)}</div><div class="ait-sub">${CANAIS.email} · ${dataHoraBR(r.em)}</div><div class="ait-sub cx-resumo">${r.assunto ? `Respondeu ao seu e-mail "${esc(r.assunto)}"` : 'Pode ter respondido a uma campanha'}. Leia a resposta no Gmail: pode ser interesse ou pedido para sair.</div><div class="cx-bts"><button class="btn-primary" data-faz="aceita">Aprovar como lead</button><button class="btn-secondary" data-faz="recusa">Não aprovar</button></div></div></div>`).join('');
   if (!lista.length && !deEmail) { alvo.innerHTML = vazio(aba === 'decidir' ? 'Nenhuma conversa para decidir 🎉' : 'Nada aqui.'); return; }
   const itens = lista.map(c => {
     const cli = porId.get(c.cliente_id), parecido = aba === 'decidir' ? repetidos({ nome: '', telefone: c.contato_telefone, email: '' })[0]?.c : null;
