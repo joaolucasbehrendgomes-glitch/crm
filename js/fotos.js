@@ -6,8 +6,13 @@ import { pastaFotos, tabelaFotos } from './tabelas.js';
 import { reduzirFoto } from './envio.js';
 import { comPrazo } from './ficha.js';
 
-const MAXIMO = 150, VALE = 3600, el = id => document.getElementById(id);
-const enderecos = new Map();   // caminho -> { url, ate }
+const MAXIMO = 150, VALE = 3600, LADO = 320, GUARDA = 'crm_fotos_enderecos', el = id => document.getElementById(id);
+const pequena = c => c.replace(/\.jpg$/, '-p.jpg');   // a miniatura mora ao lado da grande; a tabela guarda so a grande
+// caminho -> { url, ate }; url vazia = esta foto nao tem miniatura. Guardado na aba enquanto vale: recarregar nao baixa as fotos outra vez
+const enderecos = new Map();
+try { for (const [c, e] of JSON.parse(sessionStorage.getItem(GUARDA) || '[]')) if (e.ate > Date.now()) enderecos.set(c, e); } catch (e) { console.warn('enderecos:', e); }
+function guardarEnderecos() { try { sessionStorage.setItem(GUARDA, JSON.stringify([...enderecos].filter(([, e]) => e.ate > Date.now()))); } catch (e) { console.warn('enderecos:', e); } }
+export function esquecerEnderecos() { enderecos.clear(); try { sessionStorage.removeItem(GUARDA); } catch (e) { console.warn('enderecos:', e); } }
 let naTela = [], tiradas = [], lendo = 0, aoAbrir = '';   // naTela: { caminho } ja guardada | { blob, url } escolhida agora; ganha caminho quando sobe
 let soltas = new Set(), incerta = false;   // soltas: arquivos que subiram nesta ficha e o banco ainda nao conhece. incerta: a ultima gravacao ficou sem resposta
 
@@ -16,9 +21,15 @@ export async function assinar(caminhos) {
   for (let i = 0; i < faltam.length; i += 200) {
     const { data, error } = await pastaFotos().createSignedUrls(faltam.slice(i, i + 200), VALE);
     if (error) { console.error('fotos:', error.message); break; }
-    for (const d of data) if (d.signedUrl) enderecos.set(d.path, { url: d.signedUrl, ate: Date.now() + (VALE - 300) * 1000 });
+    for (const d of data) if (d.signedUrl || /-p\.jpg$/.test(d.path)) enderecos.set(d.path, { url: d.signedUrl || '', ate: Date.now() + (VALE - 300) * 1000 });
   }
+  if (faltam.length) guardarEnderecos();
   return caminhos.map(c => enderecos.get(c)?.url || '');
+}
+// a pequena; foto antiga que nao tem cai para a grande
+async function assinarPequenas(caminhos) {
+  const p = await assinar(caminhos.map(pequena)), sem = caminhos.filter((c, i) => !p[i]), g = sem.length ? await assinar(sem) : [];
+  return p.map(u => u || g.shift());
 }
 // todas as fotos dos imoveis, em paginas (o banco devolve no maximo 1000 linhas por pedido). -> Map imovel -> [caminhos], ou null se falhou
 export async function lerFotos() {
@@ -31,9 +42,9 @@ export async function lerFotos() {
   }
 }
 // poe as fotos nos lugares marcados com data-foto
-export async function pintarFotos(dentro) {
+export async function pintarFotos(dentro, grande = false) {
   const imgs = [...dentro.querySelectorAll('img[data-foto]')]; if (!imgs.length) return;
-  const urls = await assinar(imgs.map(i => i.dataset.foto));
+  const urls = await (grande ? assinar : assinarPequenas)(imgs.map(i => i.dataset.foto));
   imgs.forEach((i, n) => { if (urls[n]) i.src = urls[n]; });
 }
 
@@ -67,19 +78,28 @@ export async function escolherFotos(campo) {
   if (ruins) showToast(ruins === 1 ? 'Não consegui ler uma das fotos.' : `Não consegui ler ${ruins} fotos.`, 'error', 4000);
 }
 export const lendoFotos = () => lendo > 0;
+export async function miniatura(blob) {
+  const url = URL.createObjectURL(blob), img = new Image(); try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const k = Math.min(1, LADO / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); const m = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .7)); if (!m) throw new Error('miniatura'); return m;
+}
+// sem ela a tela mostra a grande: a falha nao impede salvar
+async function subirPequena(c, blob) {
+  try { const { error } = await comPrazo(pastaFotos().upload(pequena(c), await miniatura(blob), { contentType: 'image/jpeg' }), 20); if (error) console.error('miniatura:', error.message); } catch (e) { console.error('miniatura:', e); }
+}
 // sobe as novas. Se uma falhar, da erro; as que ja subiram ficam com o caminho e nao vao outra vez. -> a lista inteira de caminhos
 export async function subirFotos(imovelId, dono, conta) {
-  const todas = naTela, faltam = todas.filter(f => !f.caminho);
+  const todas = naTela, faltam = todas.filter(f => !f.caminho), pequenas = [];
   for (const [i, f] of faltam.entries()) {
     conta(i + 1, faltam.length);
     const c = `${dono}/${imovelId}/${crypto.randomUUID()}.jpg`; soltas.add(c);
     const { error } = await comPrazo(pastaFotos().upload(c, f.blob, { contentType: 'image/jpeg' }), 60);
-    if (error) { console.error('foto:', error.message); if (!error.prazo) soltas.delete(c); contar(); throw new Error('foto'); }
-    f.caminho = c;
+    if (error) { console.error('foto:', error.message); if (!error.prazo) soltas.delete(c); contar(); await Promise.all(pequenas); throw new Error('foto'); }
+    f.caminho = c; pequenas.push(subirPequena(c, f.blob));
   }
-  contar(); return todas.map(f => f.caminho);
+  await Promise.all(pequenas); contar(); return todas.map(f => f.caminho);
 }
-async function apagarFotos(caminhos) { if (!caminhos.length) return; const { error } = await pastaFotos().remove(caminhos); if (error) console.error('apagar fotos:', error.message); }
+async function apagarFotos(caminhos) { if (!caminhos.length) return; const { error } = await pastaFotos().remove(caminhos.flatMap(c => [c, pequena(c)])); if (error) console.error('apagar fotos:', error.message); }
 // grava a lista no banco, que junta o que outro aparelho mudou depois de eram. So depois disso apaga os arquivos tirados. -> { fotos } ou { erro }
 export async function gravarFotos(imovelId, quero, eram) {
   let fotos = quero;
@@ -101,6 +121,6 @@ export function fecharFotos() { el('fotos-overlay').classList.remove('open'); el
 export function verFotos(imovelId) {
   const im = S.IMOVEIS.find(x => x.id === imovelId); if (!im?.fotos?.length) return;
   el('fotos-lista').innerHTML = im.fotos.map((c, i) => `<img alt="Foto ${i + 1} de ${im.fotos.length}" loading="lazy" decoding="async" data-foto="${esc(c)}">`).join('');
-  el('fotos-overlay').classList.add('open'); el('fotos-fechar').focus(); pintarFotos(el('fotos-lista'));
+  el('fotos-overlay').classList.add('open'); el('fotos-fechar').focus(); pintarFotos(el('fotos-lista'), true);
 }
 Object.assign(window, { escolherFotos, verFotos, fecharFotos });

@@ -1431,7 +1431,7 @@ button.fchip,button.lem-nome{font-family:inherit}
             <option>Comercial</option><option>Sala Comercial</option><option>Galpão</option><option>Fazenda</option><option>Outro</option>
           </select>
         </div>
-        <div class="fg"><label class="fl">Código do Imóvel</label><input class="fi" id="im-codigo" placeholder="Ex: 1042-B"></div>
+        <div class="fg"><label class="fl" for="im-codigo">Código do Imóvel</label><input class="fi" id="im-codigo" placeholder="Ex: 1042-B" aria-describedby="im-codigo-dica"><div class="im-dica" id="im-codigo-dica">Aparece no site. Não ponha o número da unidade.</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="fg"><label class="fl">Unidade</label><input class="fi" id="im-unidade" placeholder="Ex: 1502"></div>
@@ -1489,7 +1489,7 @@ button.fchip,button.lem-nome{font-family:inherit}
         <div class="fg"><label class="fl" for="im-videos">Vídeos do YouTube</label><textarea class="fi" id="im-videos" rows="3" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/..." aria-describedby="im-videos-dica" style="resize:vertical"></textarea><div class="im-dica" id="im-videos-dica">Um endereço por linha.</div></div>
         <div class="fg"><label class="fl" for="im-tour">Tour virtual</label><input class="fi" id="im-tour" inputmode="url" autocapitalize="off" maxlength="1000" placeholder="https://..."></div>
       </fieldset>
-      <fieldset class="im-parte" id="im-privado"><legend>Só você vê</legend>
+      <fieldset class="im-parte" id="im-privado"><legend>Só quem cadastrou e o administrador veem</legend>
         <div class="im-dica" id="im-priv-aviso"></div>
         <div class="im-dois">
           <div class="fg"><label class="fl" for="im-propnome">Proprietário</label><input class="fi" id="im-propnome" maxlength="200" placeholder="Nome"></div>

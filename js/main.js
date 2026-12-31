@@ -17,7 +17,7 @@ import './aniversario.js';
 import './propostas.js';
 import './lixeira.js';
 import { fecharRepetido, repetidoAberto } from './repetidos.js';
-import { fecharFotos, fotosAbertas } from './fotos.js';
+import { esquecerEnderecos, fecharFotos, fotosAbertas } from './fotos.js';
 import { documentosAbertos, fecharDocumentos } from './documentos.js';
 import { S } from './estado.js';
 import { _sb, chegada } from './config.js';
@@ -37,7 +37,7 @@ _sb.auth.onAuthStateChange((event, session) => {
   S._sbSession  = session;
   S.currentUser = session?.user || null;
   if(event === 'SIGNED_OUT') {
-    S.currentProfile = null;
+    S.currentProfile = null; esquecerEnderecos();
   }
 });
 document.addEventListener('click',e=>{if(!e.target.closest('.btn-theme')&&!e.target.closest('.theme-dropdown'))document.getElementById('theme-dropdown').classList.add('hidden');});

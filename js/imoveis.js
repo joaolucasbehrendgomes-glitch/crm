@@ -395,7 +395,8 @@ export const custoDigitado = s => /^\s*\d{1,2}([.,]\d{1,2})?\s*$/.test(s) ? pars
 
 export function openImovelModal(id) {
   S.fichaImovel++;
-  S.editImovelId = id||null; S.idImovelNovo = crypto.randomUUID(); S.tentouImovel = null; S.relerImoveis = false;
+  S.editImovelId = id||null; S.idImovelNovo = crypto.randomUUID(); S.tentouImovel = null; S.relerImoveis = false; S.propIncerto = null;
+  S.antesPriv = { ...S.PROPRIETARIOS.get(id) };   // fotografia: a lista pode ser relida com a ficha aberta
   document.getElementById('imovel-modal-title').textContent = id ? 'Editar Imóvel' : 'Novo Imóvel';
   const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs','im-area','im-link','im-valoranterior','im-areatotal','im-videos',...Object.values(CORPO),...Object.values(DO_SITE),...Object.values(PRIVADOS)];
   fields.forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
@@ -437,8 +438,7 @@ export function openImovelModal(id) {
       campo('im-publicado').checked = im.publicado;
       for(const s of ['br','py']) campo('im-site-' + s).checked = im.sites.includes(s);
       campo('im-videos').value = videosEmTexto(im.videos);
-      const priv = S.PROPRIETARIOS.get(id);
-      if(priv) for(const [k, c] of Object.entries(PRIVADOS)) campo(c).value = typeof priv[k] === 'number' ? valorBR(priv[k]) || '0' : priv[k];
+      for(const [k, c] of Object.entries(PRIVADOS)) { const v = S.antesPriv[k] ?? ''; campo(c).value = typeof v === 'number' ? valorBR(v) : v; }
       if(!S.fotosPresas) abrirFotos(im.fotos);
     }
   }
@@ -459,17 +459,15 @@ export async function saveImovel() {
   S.salvandoImovel = true; const b = document.getElementById('im-salvar'), rotulo = b.textContent; b.disabled = true;
   try { await gravarImovel((n, total) => { b.textContent = `Enviando foto ${n} de ${total}...`; }); } finally { S.salvandoImovel = false; b.disabled = false; b.textContent = rotulo; travarFicha('imovel-modal-overlay', false); fotosNaFicha(); }
 }
-// parte privada: tabela separada, porque os outros corretores leem o imovel. Grava so o que mudou; apaga a linha so com TUDO vazio
+// parte privada: tabela separada, porque os outros corretores leem o imovel. Grava so o que esta ficha mudou e nunca apaga a linha: outro aparelho pode ter escrito nela
 async function gravarProprietario(im, priv) {
-  const antes = S.PROPRIETARIOS.get(im.id)||{}, incerto = S.propIncerto?.id === im.id ? S.propIncerto.campos : [];
-  const muda = COLUNAS.filter(k => String(antes[k] ?? '') !== String(priv[k] ?? '') || incerto.includes(k));
+  const incerto = S.propIncerto || [];   // tentativa sem resposta: vai de novo, mesmo que tenha voltado ao que era
+  const muda = COLUNAS.filter(k => String(S.antesPriv[k] ?? '') !== String(priv[k] ?? '') || incerto.includes(k));
   if(!muda.length) return true;
-  const vazio = COLUNAS.every(k => priv[k] === '');
-  const { error } = await comPrazo(vazio && !S.propFalhou ? tabelaProprietarios().delete().eq('imovel_id', im.id)
-    : tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, ...Object.fromEntries(muda.map(k => [k, priv[k] === '' ? null : priv[k]])) }, { onConflict: 'imovel_id' }));
-  if(error) { console.error('proprietario:', error.message); S.propIncerto = { id: im.id, campos: muda }; return false; }
-  S.propIncerto = null;
-  if(vazio) S.PROPRIETARIOS.delete(im.id); else S.PROPRIETARIOS.set(im.id, priv);
+  const { error } = await comPrazo(tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, ...Object.fromEntries(muda.map(k => [k, priv[k] === '' ? null : priv[k]])) }, { onConflict: 'imovel_id' }));
+  if(error) { console.error('proprietario:', error.message); S.propIncerto = muda; return false; }
+  S.propIncerto = null; S.antesPriv = priv;
+  S.PROPRIETARIOS.set(im.id, { ...S.PROPRIETARIOS.get(im.id), ...Object.fromEntries(muda.map(k => [k, priv[k]])) });
   return true;
 }
 // o que vai aos sites. Quem nao e admin nao ve esta parte, e o que ja estava gravado fica igual. -> os campos, ou { ruim: [aviso, campo] }
@@ -495,6 +493,7 @@ async function gravarImovel(conta) {
   if(valor === undefined) return ruim('Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão', 'im-valor');
   if(valorAnterior === undefined) return ruim('Não entendi o valor anterior. Escreva só o número, por exemplo 900.000', 'im-valoranterior');
   for(const c of ['im-valor', 'im-valoranterior']) { const m = moedaEscrita(campo(c).value); if(m && m !== moeda) return ruim(`No valor está escrito ${SIMBOLO[m]}, mas a moeda escolhida é ${SIMBOLO[moeda]}. Acerte um dos dois.`, 'im-moeda'); }
+  if(valorAnterior && valorAnterior <= valor) return ruim('O valor anterior precisa ser maior que o valor. Se o preço não baixou, deixe vazio', 'im-valoranterior');
   const area = areaDigitada(campo('im-area').value), areaTotal = areaDigitada(campo('im-areatotal').value), link = linkDigitado(campo('im-link').value);
   if(area === undefined) return ruim('Não entendi a área. Escreva só os metros, por exemplo 120 ou 1.200,50', 'im-area');
   if(areaTotal === undefined) return ruim('Não entendi a área total. Escreva só os metros, por exemplo 120 ou 1.200,50', 'im-areatotal');
@@ -502,7 +501,7 @@ async function gravarImovel(conta) {
   const corpo = Object.fromEntries(Object.entries(CORPO).map(([k, c]) => [k, lido(c, imOriginal?.[k])])), anuncio = lerAnuncio(imOriginal);
   if(anuncio.ruim) return ruim(...anuncio.ruim);
   if(anuncio.publicado && !corpo.cidade) return ruim('Para publicar nos sites, escreva a cidade', 'im-cidade');
-  const priv = Object.fromEntries(Object.entries(PRIVADOS).map(([k, c]) => [k, lido(c, S.PROPRIETARIOS.get(S.editImovelId)?.[k])]));
+  const priv = Object.fromEntries(Object.entries(PRIVADOS).map(([k, c]) => [k, lido(c, S.antesPriv[k])]));
   for(const [k, oque] of [['condominio_mensal', 'o condomínio'], ['iptu_anual', 'o IPTU']]) {
     const n = custoDigitado(campo(PRIVADOS[k]).value);
     if(n === undefined) return ruim(`Não entendi ${oque}. Escreva só o número, por exemplo 850 ou 1.200,50`, PRIVADOS[k]);
@@ -539,20 +538,25 @@ async function gravarImovel(conta) {
   travarFicha('imovel-modal-overlay', true);
   if(!presas) try { quero = await subirFotos(im.id, im.userId, conta); }
   catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Toque em Salvar de novo.','error',5000); return; }
+  // vai aparecer no site agora e ha fotos por gravar: entra oculto, e so publica depois delas
+  const porUltimo = im.publicado && !imOriginal?.publicado && !presas && (!imOriginal || fotosIncertas() || quero.join('|') !== eram.join('|'));
+  if(porUltimo) im.publicado = false;
   const imErr=await sbSaveImovel(im, imOriginal);
   if(imErr){ if(imErr.prazo) S.relerImoveis = true; showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
   S.tentouImovel = null; S.relerImoveis = false;
   const f = presas ? {} : await gravarFotos(im.id, quero, eram);
   if(f.fotos) gravadas.add(im.id);
   im.fotos = f.fotos || (presas && S.IMOVEIS.find(x => x.id === im.id)?.fotos) || eram;
-  S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
   const propOk = await gravarProprietario(im, priv);
+  let pubErr = null;
+  if(porUltimo && !f.erro) { const p = { ...im, publicado: true }; pubErr = await sbSaveImovel(p, im); if(!pubErr) { Object.assign(im, p); S.tentouImovel = null; } }
+  S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
   renderImoveis();
-  if(f.erro || !propOk) {   // a ficha fica aberta, ja como edicao: Salvar de novo so manda o que faltou
-    S.editImovelId = im.id; S.antesImovel = im; S.relerImoveis = fotosIncertas(); campo('imovel-modal-title').textContent = 'Editar Imóvel';
+  if(f.erro || !propOk || pubErr) {   // a ficha fica aberta, ja como edicao: Salvar de novo so manda o que faltou
+    S.editImovelId = im.id; S.antesImovel = im; S.relerImoveis = fotosIncertas() || !propOk || !!pubErr; campo('imovel-modal-title').textContent = 'Editar Imóvel';
     if(f.fotos) abrirFotos(im.fotos);
-    const oque = !f.erro ? 'os dados do proprietário não.' : /fotos_demais/.test(f.erro) ? 'as fotos não: passou de 300. Tire algumas.' : /nao_encontrado/.test(f.erro) ? 'as fotos não: ele já não existe. Veja na Lixeira.' : propOk ? 'as fotos não.' : 'as fotos e os dados do proprietário não.';
-    showToast(`Imóvel salvo, mas ${oque} Toque em Salvar de novo.`,'error',6000); return;
+    const oque = !f.erro ? (pubErr ? (propOk ? '' : 'os dados do proprietário não, e ') + 'não foi publicado: ainda está oculto nos sites.' : 'os dados do proprietário não.') : /fotos_demais/.test(f.erro) ? 'as fotos não: passou de 300. Tire algumas.' : /nao_encontrado/.test(f.erro) ? 'as fotos não: ele já não existe. Veja na Lixeira.' : propOk ? 'as fotos não.' : 'as fotos e os dados do proprietário não.';
+    showToast(`Imóvel salvo, mas ${oque}${f.erro && porUltimo ? ' Por isso ainda está oculto nos sites.' : ''} Toque em Salvar de novo.`,'error',6000); return;
   }
   if(ficha === S.fichaImovel) closeImovelModal();
   const feito = eraEdicao?'Imóvel atualizado!':'Imóvel salvo!', aviso = im.publicado ? avisoDoSite(im) : '';

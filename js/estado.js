@@ -25,7 +25,7 @@ S.PROPRIETARIOS = new Map(); // imovel -> a parte privada (nome, telefone, email
 S.LEMBRETES = []; S.lembretesFalhou = false;
 S.clientesLidos = false; // a lista de clientes ja veio do banco ao menos uma vez
 S.conversaPendente = null; // conversa que vira cliente quando a ficha for salva
-S.salvandoCliente = false; S.salvandoImovel = false; S.filtroSituacao = ''; S.fichaImovel = 0; S.fotosPresas = false; S.propFalhou = false;
+S.salvandoCliente = false; S.salvandoImovel = false; S.filtroSituacao = ''; S.fichaImovel = 0; S.fotosPresas = false; S.propFalhou = false; S.propIncerto = null; S.antesPriv = {};
 S.editImovelId = null; // original: linha 2975
 S._usuarios = []; // original: linha 3293
 S._finDataId = null; // original: linha 3294
