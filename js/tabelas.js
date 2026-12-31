@@ -27,6 +27,7 @@ export const tabelaProprietarios = () => _sb.from('imovel_proprietarios');
 export const tabelaPareceres = () => _sb.from('conversa_pareceres');
 export const tabelaNaoAprovados = () => _sb.from('emails_nao_aprovados');
 export const tabelaDocumentos = () => _sb.from('imovel_documentos');
+export const tabelaFotos = () => _sb.from('imovel_fotos');   // a primeira na ordem e a capa
 export const pastaDocumentos = () => _sb.storage.from('imoveis-documentos');   // so o dono do imovel abre
 export const pastaFotos = () => _sb.storage.from('imoveis-fotos');   // pasta privada: so abre com endereco assinado
 

@@ -775,10 +775,13 @@ button.fchip,button.lem-nome{font-family:inherit}
 .procura-tit{margin-top:14px}.rep-aviso{color:var(--amber);font-size:13px}.rep-aviso[hidden]{display:none}
 .rep-box{max-width:460px;max-height:85vh;overflow-y:auto}.rep-item{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:left;border-top:1px solid var(--border);padding:10px 0;overflow-wrap:anywhere}.rep-item>div{min-width:0}.rep-item button{flex-shrink:0}.rep-box .confirm-btns{margin-top:12px;flex-wrap:wrap}
 .im-tres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.im-dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fotos-linha{display:flex;flex-wrap:wrap;gap:8px}.foto-item{position:relative;width:104px}.foto-item img{width:104px;height:78px;object-fit:cover;border-radius:8px;background:var(--bg3);display:block}.foto-capa{font-size:11px;color:var(--gold);padding:4px}
+.im-parte{border:1px solid var(--border2);border-radius:10px;padding:10px 14px 14px;margin:0;min-width:0;display:flex;flex-direction:column;gap:12px}.im-parte[hidden]{display:none}.im-parte legend{padding:0 6px;font-size:14px;font-weight:600;color:var(--gold)}
+.im-dica{font-size:12px;color:var(--text2)}.im-dica:empty{display:none}#im-fotos-falha{margin-bottom:12px}.im-marcas{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:13px;color:var(--text2)}.im-marca{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:13px;color:var(--text);cursor:pointer}.im-marca input{width:18px;height:18px;accent-color:var(--gold)}
+.im-no-site,.im-oculto{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;border-radius:5px;padding:2px 7px;border:1px solid transparent}.im-no-site{background:#15803d;color:#fff}.im-oculto{border-color:var(--border2);color:var(--text2)}
+.fotos-linha{display:flex;flex-wrap:wrap;gap:8px;max-height:440px;overflow-y:auto}.foto-item{position:relative;width:104px}.foto-item img{width:104px;height:78px;object-fit:cover;border-radius:8px;background:var(--bg3);display:block}.foto-capa{font-size:11px;color:var(--gold);padding:4px}
 .im-capa{position:relative;width:96px;height:72px;border:none;border-radius:10px;overflow:hidden;padding:0;background:var(--bg3);cursor:pointer;flex-shrink:0}.im-capa img{width:100%;height:100%;object-fit:cover;display:block}.im-capa span{position:absolute;right:4px;bottom:4px;font-size:10px;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:1px 5px}
 .im-vendido{font-size:11px;background:#dc2626;color:#fff;border-radius:5px;padding:2px 7px}.im-prop{font-size:12px;color:var(--text2);margin-top:6px;overflow-wrap:anywhere}.im-link{display:inline-flex;align-items:center;min-height:36px;font-size:12px;color:var(--blue)}
-.fotos-box{width:min(96vw,900px);max-height:94vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px}.fotos-box .btn-secondary{position:sticky;top:0;align-self:flex-end;background:var(--bg2);min-height:44px}#fotos-lista{display:flex;flex-direction:column;gap:10px}#fotos-lista img{width:100%;border-radius:10px;background:var(--bg3);min-height:80px}
+.fotos-box{width:min(96vw,900px);max-height:94vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px}.fotos-box .btn-secondary{position:sticky;top:0;align-self:flex-end;background:var(--bg2);min-height:44px}#fotos-lista{display:flex;flex-direction:column;gap:10px}#fotos-lista img{width:100%;border-radius:10px;background:var(--bg3);aspect-ratio:auto 4/3}
 @media(max-width:700px){.pro-form{grid-template-columns:repeat(2,minmax(0,1fr))}.lem-form,.im-tres,.im-dois{grid-template-columns:1fr}.im-card{flex-wrap:wrap}}
 </style>
 
@@ -1062,6 +1065,7 @@ button.fchip,button.lem-nome{font-family:inherit}
           <button class="btn-add" onclick="openImovelModal()">＋ Novo Imóvel</button>
         </div>
         <div class="filter-chips" id="im-situacoes" style="margin:0 0 12px"></div>
+        <div class="im-dica" id="im-fotos-falha" aria-live="polite"></div>
         <div id="im-list" style="display:flex;flex-direction:column;gap:10px;padding-bottom:40px"></div>
       </div>
     </div>
@@ -1417,7 +1421,7 @@ button.fchip,button.lem-nome{font-family:inherit}
       <button class="modal-close" onclick="closeImovelModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div class="fg"><label class="fl">Edifício / Condomínio</label><input class="fi" id="im-nome" placeholder="Ex: Edifício Ocean View"></div>
+      <div class="fg"><label class="fl" for="im-nome">Nome do imóvel</label><input class="fi" id="im-nome" placeholder="Ex: Edifício Ocean View" aria-describedby="im-nome-dica"><div class="im-dica" id="im-nome-dica">Só para você achar no CRM. Não vai ao site.</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="fg"><label class="fl">Tipo</label>
           <select class="fi" id="im-tipo">
@@ -1433,18 +1437,28 @@ button.fchip,button.lem-nome{font-family:inherit}
         <div class="fg"><label class="fl">Unidade</label><input class="fi" id="im-unidade" placeholder="Ex: 1502"></div>
         <div class="fg"><label class="fl">Torre</label><input class="fi" id="im-torre" placeholder="Ex: Torre A"></div>
       </div>
-      <div class="fg"><label class="fl">Bairro / Cidade</label><input class="fi" id="im-bairro" placeholder="Ex: Balneário Camboriú"></div>
+      <div class="fg"><label class="fl" for="im-condominio">Condomínio ou edifício</label><input class="fi" id="im-condominio" maxlength="200" placeholder="Ex: Residencial das Palmeiras" aria-describedby="im-cond-dica"><div class="im-dica" id="im-cond-dica">Não vai ao site.</div></div>
       <div class="im-tres">
-        <div class="fg"><label class="fl">Valor</label><input class="fi" id="im-valor" placeholder="Ex: 6.500.000"></div>
-        <div class="fg"><label class="fl" for="im-area">Área (m²)</label><input class="fi" id="im-area" inputmode="decimal" placeholder="Ex: 120"></div>
+        <div class="fg"><label class="fl" for="im-bairro">Bairro</label><input class="fi" id="im-bairro" placeholder="Ex: Centro"></div>
+        <div class="fg"><label class="fl" for="im-cidade">Cidade</label><input class="fi" id="im-cidade" maxlength="120" placeholder="Ex: Balneário Camboriú"></div>
+        <div class="fg"><label class="fl" for="im-estado">Estado</label><input class="fi" id="im-estado" maxlength="60" placeholder="Ex: SC"></div>
+      </div>
+      <div class="im-tres">
+        <div class="fg"><label class="fl" for="im-mercado">Mercado</label><select class="fi" id="im-mercado" onchange="mudouMercado()"><option>Brasil</option><option>Paraguai</option></select></div>
         <div class="fg"><label class="fl" for="im-situacao">Situação</label><select class="fi" id="im-situacao"><option>Disponível</option><option>Vendido</option></select></div>
+        <div class="fg"><label class="fl" for="im-estagio">Estágio</label><select class="fi" id="im-estagio"><option value="">Não informado</option><option>Pronto</option><option>Em construção</option><option>Lançamento</option></select></div>
       </div>
-      <div class="fg"><label class="fl" for="im-fotos-campo">Fotos</label><div class="fotos-linha" id="im-fotos"></div><input type="hidden" id="im-fotos-estado"><input class="fi" type="file" id="im-fotos-campo" accept="image/*" multiple onchange="escolherFotos(this)"></div>
-      <div class="fg"><label class="fl" for="im-link">Link do anúncio</label><input class="fi" id="im-link" inputmode="url" autocapitalize="off" placeholder="https://..."></div>
+      <div class="im-tres">
+        <div class="fg"><label class="fl" for="im-moeda">Moeda</label><select class="fi" id="im-moeda" onchange="mudouMoeda()"><option value="BRL">R$ (real)</option><option value="USD">US$ (dólar)</option><option value="PYG">₲ (guarani)</option></select></div>
+        <div class="fg"><label class="fl" for="im-valor">Valor</label><input class="fi" id="im-valor" placeholder="Ex: 6.500.000"></div>
+        <div class="fg"><label class="fl" for="im-valoranterior">Valor anterior (de/por)</label><input class="fi" id="im-valoranterior" placeholder="Só se baixou"></div>
+      </div>
       <div class="im-dois">
-        <div class="fg"><label class="fl" for="im-propnome">Proprietário</label><input class="fi" id="im-propnome" maxlength="200" placeholder="Nome"></div>
-        <div class="fg"><label class="fl" for="im-proptel">Telefone do proprietário</label><input class="fi" id="im-proptel" type="tel" maxlength="60" placeholder="48999999999"></div>
+        <div class="fg"><label class="fl" for="im-area">Área (m²)</label><input class="fi" id="im-area" inputmode="decimal" placeholder="Ex: 120"></div>
+        <div class="fg"><label class="fl" for="im-areatotal">Área total (m²)</label><input class="fi" id="im-areatotal" inputmode="decimal" placeholder="Ex: 180"></div>
       </div>
+      <div class="fg"><label class="fl" for="im-fotos-campo">Fotos<span id="im-fotos-quantas"></span></label><div class="im-dica" id="im-fotos-aviso" aria-live="polite"></div><div class="fotos-linha" id="im-fotos"></div><input type="hidden" id="im-fotos-estado"><input class="fi" type="file" id="im-fotos-campo" accept="image/*" multiple onchange="escolherFotos(this)"></div>
+      <div class="fg"><label class="fl" for="im-link">Link do anúncio</label><input class="fi" id="im-link" inputmode="url" autocapitalize="off" placeholder="https://..."></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px">
         <div class="fg"><label class="fl">Dorms</label><input class="fi" id="im-dorms" placeholder="Ex: 3"></div>
         <div class="fg"><label class="fl">Banheiros</label><input class="fi" id="im-banheiros" placeholder="Ex: 2"></div>
@@ -1460,10 +1474,35 @@ button.fchip,button.lem-nome{font-family:inherit}
         </div>
         <div class="fg"><label class="fl">Origem do Proprietário</label><input class="fi" id="im-origemprop" placeholder="Ex: Indicação, Tráfego"></div>
       </div>
-      <div class="fg"><label class="fl" for="im-mercado">Mercado</label><select class="fi" id="im-mercado"><option>Brasil</option><option>Paraguai</option></select></div>
       <div class="fg"><label class="fl">Permuta</label><input class="fi" id="im-permuta" placeholder="Ex: Aceita permuta por imóvel menor"></div>
       <div class="fg"><label class="fl">Parcelamento</label><input class="fi" id="im-parcelamento" placeholder="Ex: Aceita financiamento bancário"></div>
       <div class="fg"><label class="fl">Observação</label><textarea class="fi" id="im-obs" rows="3" placeholder="Observações gerais..." style="resize:vertical"></textarea></div>
+      <fieldset class="im-parte" id="im-sites"><legend>Sites</legend>
+        <label class="im-marca"><input type="checkbox" id="im-publicado"> Publicar nos sites</label>
+        <div class="im-marcas" role="group" aria-label="Em quais sites"><span>Em quais:</span><label class="im-marca"><input type="checkbox" id="im-site-br"> Brasil</label><label class="im-marca"><input type="checkbox" id="im-site-py"> Paraguai</label></div>
+        <div class="fg"><label class="fl" for="im-titulo">Título do anúncio</label><input class="fi" id="im-titulo" maxlength="200" placeholder="Ex: Casa com 4 suítes a 200 m do mar"></div>
+        <div class="im-dois">
+          <div class="fg"><label class="fl" for="im-etiqueta">Etiqueta do cartão</label><input class="fi" id="im-etiqueta" maxlength="60" placeholder="Ex: Frente mar"></div>
+          <div class="fg"><label class="fl" for="im-destaque">Destaque na página inicial</label><input class="fi" id="im-destaque" inputmode="numeric" maxlength="8" placeholder="Vazio = sem destaque" aria-describedby="im-destaque-dica"><div class="im-dica" id="im-destaque-dica">De 1 a 999. O 1 aparece primeiro.</div></div>
+        </div>
+        <div class="fg"><label class="fl" for="im-descricao">Descrição</label><textarea class="fi" id="im-descricao" rows="9" maxlength="20000" placeholder="O texto que o visitante lê no site" style="resize:vertical"></textarea></div>
+        <div class="fg"><label class="fl" for="im-videos">Vídeos do YouTube</label><textarea class="fi" id="im-videos" rows="3" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/..." aria-describedby="im-videos-dica" style="resize:vertical"></textarea><div class="im-dica" id="im-videos-dica">Um endereço por linha.</div></div>
+        <div class="fg"><label class="fl" for="im-tour">Tour virtual</label><input class="fi" id="im-tour" inputmode="url" autocapitalize="off" maxlength="1000" placeholder="https://..."></div>
+      </fieldset>
+      <fieldset class="im-parte" id="im-privado"><legend>Só você vê</legend>
+        <div class="im-dica" id="im-priv-aviso"></div>
+        <div class="im-dois">
+          <div class="fg"><label class="fl" for="im-propnome">Proprietário</label><input class="fi" id="im-propnome" maxlength="200" placeholder="Nome"></div>
+          <div class="fg"><label class="fl" for="im-proptel">Telefone do proprietário</label><input class="fi" id="im-proptel" type="tel" maxlength="60" placeholder="48999999999"></div>
+        </div>
+        <div class="fg"><label class="fl" for="im-propemail">E-mail do proprietário</label><input class="fi" id="im-propemail" type="email" autocapitalize="off" maxlength="200" placeholder="nome@exemplo.com"></div>
+        <div class="fg"><label class="fl" for="im-endereco">Endereço exato</label><input class="fi" id="im-endereco" maxlength="400" placeholder="Rua, número e complemento"></div>
+        <div class="im-dois">
+          <div class="fg"><label class="fl" for="im-condmensal">Condomínio por mês</label><input class="fi" id="im-condmensal" maxlength="60" placeholder="Ex: 850"></div>
+          <div class="fg"><label class="fl" for="im-iptu">IPTU por ano</label><input class="fi" id="im-iptu" maxlength="60" placeholder="Ex: 2.400"></div>
+        </div>
+        <div class="fg"><label class="fl" for="im-anotacoes">Anotações</label><textarea class="fi" id="im-anotacoes" rows="3" maxlength="8000" placeholder="Chaves, comissão, conversas com o dono" style="resize:vertical"></textarea></div>
+      </fieldset>
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" onclick="closeImovelModal()">Cancelar</button>

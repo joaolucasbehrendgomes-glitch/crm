@@ -8,7 +8,8 @@ import { renderReativacao } from './reativacao.js';
 import { renderCliques } from './cliques.js';
 import { renderSegundo } from './segundo.js';
 import { renderCampanhas } from './campanhas.js';
-import { doMercado, mercadoDe, noMercado } from './mercado.js';
+import { SIMBOLO, doMercado, mercadoDe, moedaDe, noMercado } from './mercado.js';
+import { lugar } from './sites.js';
 import { renderAll } from './clientes.js';
 import { renderCaixa } from './caixa.js';
 import { atualizarLembretes } from './lembretes.js';
@@ -81,6 +82,7 @@ export const buildWA=t=>{
 // "2027-02-01T13:00:00+00:00" (banco) e "2027-02-01T10:00" (tela) saem iguais: 01/02/2027 10:00, na hora do aparelho
 export const dataHoraBR=d=>{const t=new Date(d||''),z=n=>String(n).padStart(2,'0');return isNaN(t)?'':`${z(t.getDate())}/${z(t.getMonth()+1)}/${t.getFullYear()} ${z(t.getHours())}:${z(t.getMinutes())}`;};
 export const valorBR=v=>typeof v==='number'?v.toLocaleString('pt-BR',{maximumFractionDigits:2}):(v||'');
+export const preco=(im,v=im.valor)=>v?`${SIMBOLO[moedaDe(im)]} ${valorBR(v)}`:'';   // na moeda do imovel
 export const sc2c=s=>s>=80?'#34d399':s>=60?'#fb923c':s>=35?'#fbbf24':'#60a5fa';
 export const initials=n=>(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
 export const avClr=n=>['#7c3aed','#0891b2','#059669','#d97706','#dc2626','#0284c7','#be185d'][(n||'').charCodeAt(0)%7];
@@ -244,13 +246,14 @@ export function exportExcel(tipo) {
     });
   } else if(tipo === 'imoveis') {
     filename = 'imoveis_' + (S.mercado === 'Todos' ? '' : S.mercado.toLowerCase() + '_') + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.csv';
-    rows.push(['Nome/Edifício','Tipo','Unidade','Torre','Código','Bairro','Valor','Dormitórios','Banheiros','Suítes','Vagas','Mobiliado','Permuta','Parcelamento','Origem Proprietário','Mercado','Observação','Área m²','Situação','Link']);
+    rows.push(['Nome/Edifício','Tipo','Unidade','Torre','Código','Bairro','Valor','Dormitórios','Banheiros','Suítes','Vagas','Mobiliado','Permuta','Parcelamento','Origem Proprietário','Mercado','Observação','Área m²','Situação','Link','Moeda','Cidade','Estado','Condomínio','Área total m²','Estágio','Valor anterior','Título do anúncio']);
     doMercado(S.IMOVEIS).forEach(im => {
       rows.push([
         im.nome||'', im.tipo||'', im.unidade||'', im.torre||'', im.codigo||'',
         im.bairro||'', im.valor||'', im.dorms||'', im.banheiros||'', im.suites||'',
         im.vagas||'', im.mobiliado||'', im.permuta||'', im.parcelamento||'',
-        im.origemProp||'', mercadoDe(im), im.obs||'', im.area ? valorBR(im.area) : '', im.situacao||'', im.link||''
+        im.origemProp||'', mercadoDe(im), im.obs||'', im.area ? valorBR(im.area) : '', im.situacao||'', im.link||'',
+        moedaDe(im), im.cidade||'', im.estado||'', im.condominio||'', im.areaTotal ? valorBR(im.areaTotal) : '', im.estagio||'', im.valorAnterior||'', im.titulo||''
       ]);
     });
   } else if(tipo === 'visitas') {
@@ -318,8 +321,8 @@ export function exportPDF(tipo) {
       <td><strong>${im.nome||'—'}</strong>${im.situacao==='Vendido'?' (vendido)':''}</td>
       <td>${im.tipo||'—'}</td>
       <td>${im.unidade||'—'}</td>
-      <td>${im.bairro||'—'}</td>
-      <td><strong>${mercadoDe(im)==='Paraguai'?'':'R$ '}${valorBR(im.valor)||'—'}</strong></td>
+      <td>${lugar(im)||'—'}</td>
+      <td><strong>${preco(im)||'—'}</strong></td>
       <td>${im.dorms||'—'}</td>
       <td>${im.suites||'—'}</td>
       <td>${im.vagas||'—'}</td>
@@ -327,7 +330,7 @@ export function exportPDF(tipo) {
     </tr>`).join('');
     html_content = `<table>
       <thead><tr>
-        <th>Edifício</th><th>Tipo</th><th>Unidade</th><th>Bairro</th>
+        <th>Edifício</th><th>Tipo</th><th>Unidade</th><th>Localização</th>
         <th>Valor</th><th>Dorms</th><th>Suítes</th><th>Vagas</th><th>Mobiliado</th>
       </tr></thead>
       <tbody>${rows}</tbody>

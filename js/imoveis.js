@@ -1,13 +1,14 @@
 // Sala: imoveis. Gerado por tools/dividir.js a partir do index.html original; a logica nao foi reescrita.
-import { doMercado, mercadoDe, mercadoPadrao } from './mercado.js';
+import { SIMBOLO, doMercado, mercadoDe, mercadoPadrao, moedaDe, moedaDoMercado } from './mercado.js';
 import { S } from './estado.js';
 
-import { soMudou, avClr, buildWA, esc, escObj, showConfirm, showToast, valorBR } from './utilidades.js';
+import { soMudou, avClr, buildWA, esc, escObj, preco, semAcento, showConfirm, showToast, valorBR } from './utilidades.js';
 import { travarFicha, comPrazo, esquecerPergunta, guardarFicha } from './ficha.js';
 import { tabelaImoveis, tabelaProprietarios } from './tabelas.js';
 import { contarDocumentos, quantosDocumentos } from './documentos.js';
 import { cabeNoValor, combinaTipo } from './perfil.js';
-import { abrirFotos, apagarFotos, fotosTiradas, manterFotos, lendoFotos, pintarFotos, subirFotos } from './fotos.js';
+import { abrirFotos, fotosIncertas, gravarFotos, largarFotos, lendoFotos, lerFotos, pintarFotos, subirFotos } from './fotos.js';
+import { avisoDoSite, etiquetaSite, foraDoSite, lerVideos, lugar, souAdmin, videosEmTexto } from './sites.js';
 
 
 
@@ -76,27 +77,22 @@ export function calcMatch(lead, imovel) {
   if(tipo === 'outro') return { score: 0, reasons };
   if(tipo) { score += tipo === 'igual' ? 20 : 10; reasons.push('🏠 ' + imovel.tipo); }
 
-  // --- Localização --- (a regiao que procura; sem ela, o Local da ficha)
-  const leadLocal = (lead.procuraRegiao || lead.local || '').toLowerCase();
-  const imBairro  = (imovel.bairro || '').toLowerCase();
-  if(leadLocal && imBairro && (leadLocal.includes(imBairro) || imBairro.includes(leadLocal) ||
-    leadLocal.split(',').some(l => l.trim() && imBairro.includes(l.trim())))) {
+  // --- Localização --- (a regiao que procura; sem ela, o Local da ficha). Vale o bairro ou a cidade do imovel
+  const leadLocal = semAcento(lead.procuraRegiao || lead.local || ''), pedacos = leadLocal.split(',').map(l => l.trim()).filter(Boolean);
+  const onde = [imovel.bairro, imovel.cidade].map(x => semAcento(x || '').trim()).filter(Boolean);
+  if(leadLocal && onde.some(o => leadLocal.includes(o) || pedacos.some(l => o.includes(l)))) {
     score += 35;
     reasons.push('📍 Localização');
-  } else if(leadLocal && imBairro) {
+  } else if(leadLocal && onde.length) {
     // Cidades próximas SC
-    const bc = ['balneário camboriú','balneario camboriu','bc'];
-    const camb = ['camboriú','camboriu'];
-    const itajai = ['itajaí','itajai'];
-    const grupoBC  = [...bc,...camb];
-    const grpItajai = [...itajai];
-    const inGroup = (str, grp) => grp.some(g => str.includes(g));
-    if(inGroup(leadLocal, grupoBC) && inGroup(imBairro, grupoBC)) { score += 20; reasons.push('🗺 Região BC'); }
-    else if(inGroup(leadLocal, grpItajai) && inGroup(imBairro, grpItajai)) { score += 20; reasons.push('🗺 Região Itajaí'); }
+    const perto = grp => [leadLocal, onde.join(' ')].every(str => grp.some(g => str.includes(g)));
+    if(perto(['bc', 'camboriu'])) { score += 20; reasons.push('🗺 Região BC'); }
+    else if(perto(['itajai'])) { score += 20; reasons.push('🗺 Região Itajaí'); }
   }
 
-  // --- Valor ---
-  if((lead.procuraValorMin != null || lead.procuraValorMax != null) && parseVal(imovel.valor)) {
+  // --- Valor --- (a faixa do lead esta na moeda do mercado dele: imovel em outra moeda nao soma nem exclui)
+  if(moedaDe(imovel) !== moedaDoMercado(lead.mercado)) { /* nao da para comparar */ }
+  else if((lead.procuraValorMin != null || lead.procuraValorMax != null) && parseVal(imovel.valor)) {
     const cabe = cabeNoValor(lead, parseVal(imovel.valor));
     if(cabe === 'fora') return { score: 0, reasons: [] };   // mais de 20% fora da faixa: nao oferece
     if(cabe === 'cabe') { score += 30; reasons.push('💰 Faixa de valor'); }
@@ -163,8 +159,8 @@ export function renderMatches(clientId) {
       <div class="match-card-body">
         <div class="match-card-name">${im.nome || '—'}</div>
         <div class="match-card-info">
-          ${im.bairro ? `<span class="match-tag">${im.bairro}</span>` : ''}
-          ${im.valor  ? `<span class="match-tag">R$ ${esc(valorBR(bruto.valor))}</span>` : ''}
+          ${lugar(bruto) ? `<span class="match-tag">${esc(lugar(bruto))}</span>` : ''}
+          ${im.valor  ? `<span class="match-tag">${esc(preco(bruto))}</span>` : ''}
           ${im.dorms  ? `<span class="match-tag">🛏 ${im.dorms}</span>` : ''}
           ${im.suites ? `<span class="match-tag">🛁 ${im.suites}</span>` : ''}
           ${reasons.map(r => `<span class="match-tag hit">${r}</span>`).join('')}
@@ -179,6 +175,7 @@ export function renderMatches(clientId) {
 }
 
 
+// as fotos nao vao aqui: ficam na tabela imovel_fotos (js/fotos.js)
 const imParaSB = im => ({
     id: im.id,
     user_id: im.userId || S.currentUser?.id || null,
@@ -202,7 +199,21 @@ const imParaSB = im => ({
     area_m2: im.area ?? null,
     situacao: im.situacao||null,
     link: im.link||null,
-    fotos: im.fotos?.length ? im.fotos : null,
+    cidade: im.cidade||null,
+    estado: im.estado||null,
+    condominio: im.condominio||null,
+    area_total_m2: im.areaTotal ?? null,
+    moeda: moedaDe(im),
+    valor_anterior: im.valorAnterior||null,
+    estagio: im.estagio||null,
+    publicado: !!im.publicado,
+    sites: im.sites || ['br','py'],
+    titulo: im.titulo||null,
+    etiqueta: im.etiqueta||null,
+    destaque: im.destaque||null,
+    descricao: im.descricao||null,
+    videos: im.videos?.length ? im.videos : null,
+    tour: im.tour||null,
     created_at: im.createdAt||new Date().toISOString()
   });
 // antes = como estava ao abrir a ficha: grava so o que mudou. Devolve o erro, ou null; a linha como ficou vai em im.
@@ -241,23 +252,55 @@ const imDeSB = r => ({
       parcelamento: r.parcelamento||'', mobiliado: r.mobiliado||'',
       origemProp: r.origem_prop||'', obs: r.obs||'',
       mercado: mercadoDe(r),
-      area: r.area_m2 == null ? null : Number(r.area_m2), situacao: r.situacao||'Disponível', link: r.link||'', fotos: r.fotos||[],
+      area: r.area_m2 == null ? null : Number(r.area_m2), situacao: r.situacao||'Disponível', link: r.link||'',
+      cidade: r.cidade||'', estado: r.estado||'', condominio: r.condominio||'', areaTotal: r.area_total_m2 == null ? null : Number(r.area_total_m2),
+      moeda: moedaDe(r), valorAnterior: r.valor_anterior||'', estagio: r.estagio||'',
+      publicado: !!r.publicado, sites: r.sites || ['br','py'], titulo: r.titulo||'', etiqueta: r.etiqueta||'', destaque: r.destaque||null, descricao: r.descricao||'', videos: r.videos||[], tour: r.tour||'',
       userId: r.user_id||null,
       createdAt: r.created_at||new Date().toISOString()
     });
+// a parte privada do imovel (tabela imovel_proprietarios, so o dono le): coluna do banco -> campo da ficha
+const PRIVADOS = { nome: 'im-propnome', telefone: 'im-proptel', email: 'im-propemail', endereco: 'im-endereco', condominio_mensal: 'im-condmensal', iptu_anual: 'im-iptu', anotacoes: 'im-anotacoes' };
+const COLUNAS = Object.keys(PRIVADOS), pintarLista = () => { if(document.getElementById('view-imoveis').classList.contains('active')) renderImoveis(); };
+let leitura = 0, gravadas = new Set();   // gravadas: imoveis cujas fotos foram salvas enquanto esta leitura estava no caminho
 export async function loadImoveis() {
+  const fotos = loadFotos();   // vao ao mesmo tempo, mas nao seguram a lista
   // juntos: a lista nao aparece antes do proprietario
-  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select('imovel_id,nome,telefone').range(0, 9999)]);
+  const [{ data, error }, p] = await Promise.all([tabelaImoveis().select('*').order('created_at', { ascending: false }), tabelaProprietarios().select(['imovel_id', ...COLUNAS].join(',')).range(0, 9999)]);
   if(!error && data) {
-    S.IMOVEIS = data.map(imDeSB);
+    const tinha = new Map(S.IMOVEIS.map(im => [im.id, im.fotos]));
+    S.IMOVEIS = data.map(r => ({ ...imDeSB(r), fotos: tinha.get(r.id) || [] }));
     S.sbOnline = true;
   } else {
     if(error) console.error('loadImoveis:', error.message);
   }
-  if(p.error) console.error('proprietarios:', p.error.message); else S.PROPRIETARIOS = new Map(p.data.map(r => [r.imovel_id, { nome: r.nome||'', telefone: r.telefone||'' }]));
-  const pintar = () => { if(document.getElementById('view-imoveis').classList.contains('active')) renderImoveis(); };
-  pintar();
-  contarDocumentos().then(pintar);   // so o numero no botao: nunca segura a lista
+  S.propFalhou = !!p.error;
+  if(p.error) console.error('proprietarios:', p.error.message); else S.PROPRIETARIOS = new Map(p.data.map(r => [r.imovel_id, Object.fromEntries(COLUNAS.map(k => [k, r[k] ?? '']))]));
+  pintarLista();
+  fotos.then(porFotos => porFotos());
+  contarDocumentos().then(pintarLista);   // so o numero no botao: nunca segura a lista
+}
+// le as fotos e devolve a funcao que as poe na lista (que pode ainda nao ter chegado)
+async function loadFotos() {
+  const meu = ++leitura; gravadas = new Set(); S.fotosEstado = 'lendo'; fotosNaFicha();
+  const l = await lerFotos();
+  return () => {
+    if(meu !== leitura) return;
+    S.fotosEstado = l ? 'ok' : 'falhou';
+    if(l) S.IMOVEIS = S.IMOVEIS.map(im => gravadas.has(im.id) ? im : { ...im, fotos: l.get(im.id) || [] });
+    fotosNaFicha(); pintarLista();
+  };
+}
+export const relerFotos = async () => { const por = loadFotos(); pintarLista(); (await por)(); };
+// ficha aberta sem as fotos lidas: nao deixa mexer nelas (gravar uma lista vazia apagaria tudo); quando chegam, entram na ficha
+function fotosNaFicha() {
+  if(S.fotosPresas && S.fotosEstado === 'ok' && !S.salvandoImovel) {
+    S.fotosPresas = false;
+    const im = S.IMOVEIS.find(x => x.id === S.editImovelId);
+    if(im) { S.antesImovel = { ...S.antesImovel, fotos: im.fotos }; abrirFotos(im.fotos); }
+  }
+  document.getElementById('im-fotos-campo').disabled = !!S.fotosPresas;
+  document.getElementById('im-fotos-aviso').innerHTML = !S.fotosPresas ? '' : S.fotosEstado === 'falhou' ? 'Não consegui ler as fotos deste imóvel. O resto da ficha pode ser salvo. <button type="button" class="btn-secondary" onclick="relerFotos()">Ler de novo</button>' : 'Lendo as fotos...';
 }
 
 // "1.200", "113,26", "12 ha" (hectare = 10.000 m2). Vazio = null; nao entendeu = undefined
@@ -276,9 +319,11 @@ export function linkDigitado(s) {
 }
 
 export function filtrarSituacao(s) { S.filtroSituacao = s; renderImoveis(); }
+const FILTROS = [['','Todos',() => true],['Disponível','Disponíveis',im => !vendido(im)],['Vendido','Vendidos',vendido],['site','Nos sites',im => !foraDoSite(im)],['oculto','Ocultos',im => !!foraDoSite(im)]];
 export function renderImoveis() {
-  const todos = doMercado(S.IMOVEIS), daSituacao = s => todos.filter(im => !s || (s === 'Vendido') === vendido(im)), lista = daSituacao(S.filtroSituacao);
-  document.getElementById('im-situacoes').innerHTML = [['','Todos'],['Disponível','Disponíveis'],['Vendido','Vendidos']].map(([s,t]) => `<button class="fchip${S.filtroSituacao===s?' on':''}" aria-pressed="${S.filtroSituacao===s}" onclick="filtrarSituacao('${s}')">${t} (${daSituacao(s).length})</button>`).join('');
+  const admin = souAdmin(), todos = doMercado(S.IMOVEIS), daSituacao = s => todos.filter(FILTROS.find(f => f[0] === s)[2]), lista = daSituacao(S.filtroSituacao);
+  document.getElementById('im-situacoes').innerHTML = FILTROS.slice(0, admin ? 5 : 3).map(([s,t]) => `<button class="fchip${S.filtroSituacao===s?' on':''}" aria-pressed="${S.filtroSituacao===s}" onclick="filtrarSituacao('${s}')">${t} (${daSituacao(s).length})</button>`).join('');
+  document.getElementById('im-fotos-falha').innerHTML = S.fotosEstado === 'falhou' && todos.length ? 'Não consegui ler as fotos. <button class="btn-secondary" onclick="relerFotos()">Ler de novo</button>' : '';
   if(todos.length && !lista.length) {
     document.getElementById('im-list').innerHTML = '<div class="cx-vazio">Nenhum imóvel aqui.</div>';
     document.getElementById('im-count').textContent = '0 imóvel(eis)';
@@ -294,20 +339,21 @@ export function renderImoveis() {
     const im = escObj(bruto);
     const av = avClr(bruto.nome||'?'), prop = S.PROPRIETARIOS.get(bruto.id), wl = prop && buildWA(prop.telefone);
     return `<div class="im-card" style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;gap:12px;align-items:flex-start">
-      ${bruto.fotos?.length?`<button class="im-capa" onclick="verFotos('${im.id}')" aria-label="Ver ${bruto.fotos.length} foto(s)"><img alt="" data-foto="${esc(bruto.fotos[0])}"><span>📷 ${bruto.fotos.length}</span></button>`:`<div style="width:42px;height:42px;border-radius:10px;background:${av}20;color:${av};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🏠</div>`}
+      ${bruto.fotos?.length?`<button class="im-capa" onclick="verFotos('${im.id}')" aria-label="Ver ${bruto.fotos.length} foto(s)"><img alt="" loading="lazy" decoding="async" data-foto="${esc(bruto.fotos[0])}"><span>📷 ${bruto.fotos.length}</span></button>`:`<div style="width:42px;height:42px;border-radius:10px;background:${av}20;color:${av};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">🏠</div>`}
       <div style="flex:1;min-width:0">
-        <div style="font-weight:600;color:var(--text);font-size:15px;margin-bottom:4px">${im.nome||'Sem nome'}${vendido(bruto)?' <span class="im-vendido">Vendido</span>':''}</div>
+        <div style="font-weight:600;color:var(--text);font-size:15px;margin-bottom:4px">${im.nome||'Sem nome'}${vendido(bruto)?' <span class="im-vendido">Vendido</span>':''}${admin?' '+etiquetaSite(bruto):''}</div>
         <div style="font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
           ${im.tipo?`<span style="background:var(--bg3);padding:2px 7px;border-radius:5px">${im.tipo}</span>`:''}
           ${mercadoDe(bruto)==='Paraguai'?'<span>🌎 Paraguai</span>':''}
-          ${im.bairro?`<span>📍 ${im.bairro}</span>`:''}
+          ${lugar(bruto)?`<span>📍 ${esc(lugar(bruto))}</span>`:''}
           ${im.unidade?`<span>Unid. ${im.unidade}</span>`:''}
           ${im.torre?`<span>Torre ${im.torre}</span>`:''}
           ${im.codigo?`<span style="color:var(--gold)">Cód. ${im.codigo}</span>`:''}
         </div>
         <div style="font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:10px">
-          ${im.valor?`<span style="color:var(--green);font-weight:600">${mercadoDe(bruto)==='Paraguai'?'Valor:':'R$'} ${esc(valorBR(bruto.valor))}</span>`:''}
+          ${im.valor?`<span style="color:var(--green);font-weight:600">${esc(preco(bruto))}</span>`:''}
           ${bruto.area?`<span>📐 ${valorBR(bruto.area)} m²</span>`:''}
+          ${bruto.areaTotal?`<span>📐 ${valorBR(bruto.areaTotal)} m² no total</span>`:''}
           ${im.dorms?`<span>🛏 ${im.dorms} dorms</span>`:''}
           ${im.suites?`<span>🛁 ${im.suites} suítes</span>`:''}
           ${im.banheiros?`<span>🚿 ${im.banheiros} banh</span>`:''}
@@ -317,7 +363,7 @@ export function renderImoveis() {
         ${im.permuta?`<div style="font-size:11px;color:var(--text3);margin-top:4px">Permuta: ${im.permuta}</div>`:''}
         ${im.parcelamento?`<div style="font-size:11px;color:var(--text3)">Parcelamento: ${im.parcelamento}</div>`:''}
         ${im.origemProp?`<div style="font-size:11px;color:var(--text3)">Origem proprietário: ${im.origemProp}</div>`:''}
-        ${prop?`<div class="im-prop">👤 Proprietário: ${esc([prop.nome,prop.telefone].filter(Boolean).join(' · '))}${wl?` <a class="wa-pill" href="${wl}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}</div>`:''}
+        ${prop&&(prop.nome||prop.telefone)?`<div class="im-prop">👤 Proprietário: ${esc([prop.nome,prop.telefone].filter(Boolean).join(' · '))}${wl?` <a class="wa-pill" href="${wl}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}</div>`:''}
         ${/^https?:\/\//i.test(bruto.link||'')?`<a class="im-link" href="${im.link}" target="_blank" rel="noopener noreferrer">🔗 Abrir anúncio</a>`:''}
         ${im.obs?`<div style="font-size:11px;color:var(--gold);margin-top:6px;font-style:italic">"${im.obs}"</div>`:''}
       </div>
@@ -332,14 +378,34 @@ export function renderImoveis() {
   pintarFotos(document.getElementById('im-list'));
 }
 
+// campos de texto simples: campo do imovel -> campo da ficha. Os de DO_SITE so aparecem para o admin
+const CORPO = { cidade: 'im-cidade', estado: 'im-estado', condominio: 'im-condominio', estagio: 'im-estagio' };
+const DO_SITE = { titulo: 'im-titulo', etiqueta: 'im-etiqueta', destaque: 'im-destaque', descricao: 'im-descricao', tour: 'im-tour' };
+const campo = id => document.getElementById(id);
+// a caixa de texto troca a quebra de linha e corta espacos: se foi so isso, fica o que estava no banco
+const limpo = v => String(v ?? '').replace(/\r\n?/g, '\n').trim();
+const lido = (id, antes) => limpo(campo(id).value) === limpo(antes) ? antes ?? '' : limpo(campo(id).value);
+let mexeuMoeda = false;   // imovel novo: a moeda acompanha o mercado ate a pessoa escolher uma
+export function mudouMoeda() { mexeuMoeda = true; }
+export function mudouMercado() { if(!S.editImovelId && !mexeuMoeda) campo('im-moeda').value = moedaDoMercado(campo('im-mercado').value); }
+// "US$ 250.000" escrito no valor, com a moeda em R$: melhor perguntar do que publicar errado
+export const moedaEscrita = s => /us\$|u\$s|usd|d[óo]lar/i.test(s) ? 'USD' : /r\$|reais/i.test(s) ? 'BRL' : /₲|g\$|gs\b|guaran/i.test(s) ? 'PYG' : null;
+// condominio e IPTU podem ser menores que 100
+export const custoDigitado = s => /^\s*\d{1,2}([.,]\d{1,2})?\s*$/.test(s) ? parseFloat(s.trim().replace(',', '.')) : valorDigitado(s);
+
 export function openImovelModal(id) {
   S.fichaImovel++;
   S.editImovelId = id||null; S.idImovelNovo = crypto.randomUUID(); S.tentouImovel = null; S.relerImoveis = false;
   document.getElementById('imovel-modal-title').textContent = id ? 'Editar Imóvel' : 'Novo Imóvel';
-  const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs','im-area','im-link','im-propnome','im-proptel'];
+  const fields = ['im-nome','im-tipo','im-unidade','im-torre','im-codigo','im-bairro','im-valor','im-dorms','im-banheiros','im-suites','im-vagas','im-permuta','im-parcelamento','im-mobiliado','im-origemprop','im-obs','im-area','im-link','im-valoranterior','im-areatotal','im-videos',...Object.values(CORPO),...Object.values(DO_SITE),...Object.values(PRIVADOS)];
   fields.forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
   document.getElementById('im-mercado').value = mercadoPadrao();
   document.getElementById('im-situacao').value = 'Disponível';
+  mexeuMoeda = false; campo('im-moeda').value = moedaDoMercado(mercadoPadrao());
+  campo('im-publicado').checked = false; campo('im-site-br').checked = campo('im-site-py').checked = true;
+  campo('im-sites').hidden = !souAdmin();
+  campo('im-priv-aviso').textContent = id && S.propFalhou ? 'Não consegui ler estes dados agora. O que está vazio aqui pode já estar preenchido.' : '';
+  S.fotosPresas = !!id && S.fotosEstado !== 'ok';
   abrirFotos([]);
   if(id) {
     const im = S.antesImovel = S.IMOVEIS.find(x=>x.id===id);
@@ -364,11 +430,19 @@ export function openImovelModal(id) {
       document.getElementById('im-area').value = im.area ? valorBR(im.area) : '';
       document.getElementById('im-situacao').value = im.situacao||'Disponível';
       document.getElementById('im-link').value = im.link||'';
-      document.getElementById('im-propnome').value = S.PROPRIETARIOS.get(id)?.nome||'';
-      document.getElementById('im-proptel').value = S.PROPRIETARIOS.get(id)?.telefone||'';
-      abrirFotos(im.fotos);
+      for(const [k, c] of Object.entries({ ...CORPO, ...DO_SITE })) campo(c).value = im[k]||'';
+      campo('im-moeda').value = moedaDe(im);
+      campo('im-valoranterior').value = valorBR(im.valorAnterior);
+      campo('im-areatotal').value = im.areaTotal ? valorBR(im.areaTotal) : '';
+      campo('im-publicado').checked = im.publicado;
+      for(const s of ['br','py']) campo('im-site-' + s).checked = im.sites.includes(s);
+      campo('im-videos').value = videosEmTexto(im.videos);
+      const priv = S.PROPRIETARIOS.get(id);
+      if(priv) for(const [k, c] of Object.entries(PRIVADOS)) campo(c).value = typeof priv[k] === 'number' ? valorBR(priv[k]) || '0' : priv[k];
+      if(!S.fotosPresas) abrirFotos(im.fotos);
     }
   }
+  fotosNaFicha();
   document.getElementById('imovel-modal-overlay').classList.add('open');
   guardarFicha('imovel-modal-overlay');
 }
@@ -376,47 +450,66 @@ export function openImovelModal(id) {
 export function closeImovelModal() {
   esquecerPergunta();
   document.getElementById('imovel-modal-overlay').classList.remove('open');
-  S.editImovelId = null; S.fichaImovel++;
+  S.editImovelId = null; S.fichaImovel++; S.fotosPresas = false; largarFotos();
   if(S.relerImoveis) { S.relerImoveis = false; loadImoveis(); }   // desistiu depois de uma tentativa sem resposta: le como ficou no banco
 }
 
 export async function saveImovel() {
   if(S.salvandoImovel) return;
   S.salvandoImovel = true; const b = document.getElementById('im-salvar'), rotulo = b.textContent; b.disabled = true;
-  try { await gravarImovel((n, total) => { b.textContent = `Enviando foto ${n} de ${total}...`; }); } finally { S.salvandoImovel = false; b.disabled = false; b.textContent = rotulo; travarFicha('imovel-modal-overlay', false); }
+  try { await gravarImovel((n, total) => { b.textContent = `Enviando foto ${n} de ${total}...`; }); } finally { S.salvandoImovel = false; b.disabled = false; b.textContent = rotulo; travarFicha('imovel-modal-overlay', false); fotosNaFicha(); }
 }
-// proprietario fica em tabela separada: os outros corretores leem o imovel, mas nao o telefone dele
-async function gravarProprietario(im, nome, telefone) {
-  const antes = S.PROPRIETARIOS.get(im.id);
-  if((antes?.nome||'') === nome && (antes?.telefone||'') === telefone && S.propIncerto !== im.id) return true;
-  const { error } = await comPrazo(nome || telefone ? tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, nome: nome||null, telefone: telefone||null }, { onConflict: 'imovel_id' }) : tabelaProprietarios().delete().eq('imovel_id', im.id));
-  if(error) { console.error('proprietario:', error.message); S.propIncerto = im.id; return false; }
+// parte privada: tabela separada, porque os outros corretores leem o imovel. Grava so o que mudou; apaga a linha so com TUDO vazio
+async function gravarProprietario(im, priv) {
+  const antes = S.PROPRIETARIOS.get(im.id)||{}, incerto = S.propIncerto?.id === im.id ? S.propIncerto.campos : [];
+  const muda = COLUNAS.filter(k => String(antes[k] ?? '') !== String(priv[k] ?? '') || incerto.includes(k));
+  if(!muda.length) return true;
+  const vazio = COLUNAS.every(k => priv[k] === '');
+  const { error } = await comPrazo(vazio && !S.propFalhou ? tabelaProprietarios().delete().eq('imovel_id', im.id)
+    : tabelaProprietarios().upsert({ imovel_id: im.id, user_id: im.userId, ...Object.fromEntries(muda.map(k => [k, priv[k] === '' ? null : priv[k]])) }, { onConflict: 'imovel_id' }));
+  if(error) { console.error('proprietario:', error.message); S.propIncerto = { id: im.id, campos: muda }; return false; }
   S.propIncerto = null;
-  if(nome || telefone) S.PROPRIETARIOS.set(im.id, { nome, telefone }); else S.PROPRIETARIOS.delete(im.id);
+  if(vazio) S.PROPRIETARIOS.delete(im.id); else S.PROPRIETARIOS.set(im.id, priv);
   return true;
 }
-// outro aparelho pode ter posto ou tirado fotos depois que esta ficha abriu: junta as duas mudancas
-async function juntarFotos(im, antes, tirar) {
-  if(!S.tentouImovel?.has('fotos') && soMudou({ f: antes.fotos }, { f: im.fotos }).f === undefined) return true;
-  const { data, error } = await comPrazo(tabelaImoveis().select('id,fotos').eq('id', im.id));
-  if(error) { console.error('fotos do imovel:', error.message); return false; }
-  const l = data.find(r => r.id === im.id); if(!l) return true;   // apagado: o update avisa
-  const la = l.fotos||[], eram = antes.fotos||[];
-  im.fotos = [...im.fotos.filter(c => !eram.includes(c) || la.includes(c)), ...la.filter(c => !eram.includes(c) && !im.fotos.includes(c) && !tirar.includes(c))];
-  return true;
+// o que vai aos sites. Quem nao e admin nao ve esta parte, e o que ja estava gravado fica igual. -> os campos, ou { ruim: [aviso, campo] }
+function lerAnuncio(era) {
+  const { publicado = false, sites = ['br','py'], titulo = '', etiqueta = '', destaque = null, descricao = '', videos = [], tour = '' } = era || {};
+  if(campo('im-sites').hidden) return { publicado, sites, titulo, etiqueta, destaque, descricao, videos, tour };
+  const marcados = ['br','py'].filter(s => campo('im-site-' + s).checked), num = campo('im-destaque').value.trim(), v = lerVideos(campo('im-videos').value, videos), t = lido('im-tour', tour), endereco = t === tour ? t : linkDigitado(t);
+  const a = { publicado: campo('im-publicado').checked, sites: marcados.length === sites.length && marcados.every(s => sites.includes(s)) ? sites : marcados, titulo: lido('im-titulo', titulo), etiqueta: lido('im-etiqueta', etiqueta), destaque: Number(num) || null, descricao: lido('im-descricao', descricao), videos: v.videos, tour: endereco };
+  if(a.publicado && !a.titulo) return { ruim: ['Para publicar nos sites, escreva o título do anúncio', 'im-titulo'] };
+  if(a.publicado && !marcados.length) return { ruim: ['Para publicar, marque pelo menos um site: Brasil ou Paraguai', 'im-site-br'] };
+  if(num && !/^[1-9]\d{0,2}$/.test(num)) return { ruim: ['O destaque é um número de 1 a 999. Vazio = sem destaque', 'im-destaque'] };
+  if(v.ruim) return { ruim: [`Isto não é um vídeo do YouTube: ${v.ruim.slice(0, 60)}`, 'im-videos'] };
+  if(v.videos.length > 20) return { ruim: ['No máximo 20 vídeos por imóvel', 'im-videos'] };
+  if(endereco === undefined || (endereco && !/^https:/i.test(endereco))) return { ruim: ['O tour virtual precisa ser um endereço que começa com https://', 'im-tour'] };
+  return a;
 }
 async function gravarImovel(conta) {
+  const ruim = (msg, id) => { showToast(msg, 'error', 5000); campo(id).focus(); };
   let nome = document.getElementById('im-nome').value.trim();
   if(!nome) nome = 'Imóvel sem nome';
-  const valor = valorDigitado(document.getElementById('im-valor').value);
-  if(valor === undefined) { showToast('Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão','error',5000); document.getElementById('im-valor').focus(); return; }
-  const area = areaDigitada(document.getElementById('im-area').value), link = linkDigitado(document.getElementById('im-link').value);
-  if(area === undefined) { showToast('Não entendi a área. Escreva só os metros, por exemplo 120 ou 1.200,50','error',5000); document.getElementById('im-area').focus(); return; }
-  if(link === undefined) { showToast('O link precisa ser o endereço de um site','error',5000); document.getElementById('im-link').focus(); return; }
+  const eraEdicao = !!S.editImovelId, imOriginal = eraEdicao ? S.antesImovel : null, moeda = campo('im-moeda').value;
+  const valor = valorDigitado(campo('im-valor').value), valorAnterior = valorDigitado(campo('im-valoranterior').value);
+  if(valor === undefined) return ruim('Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão', 'im-valor');
+  if(valorAnterior === undefined) return ruim('Não entendi o valor anterior. Escreva só o número, por exemplo 900.000', 'im-valoranterior');
+  for(const c of ['im-valor', 'im-valoranterior']) { const m = moedaEscrita(campo(c).value); if(m && m !== moeda) return ruim(`No valor está escrito ${SIMBOLO[m]}, mas a moeda escolhida é ${SIMBOLO[moeda]}. Acerte um dos dois.`, 'im-moeda'); }
+  const area = areaDigitada(campo('im-area').value), areaTotal = areaDigitada(campo('im-areatotal').value), link = linkDigitado(campo('im-link').value);
+  if(area === undefined) return ruim('Não entendi a área. Escreva só os metros, por exemplo 120 ou 1.200,50', 'im-area');
+  if(areaTotal === undefined) return ruim('Não entendi a área total. Escreva só os metros, por exemplo 120 ou 1.200,50', 'im-areatotal');
+  if(link === undefined) return ruim('O link precisa ser o endereço de um site', 'im-link');
+  const corpo = Object.fromEntries(Object.entries(CORPO).map(([k, c]) => [k, lido(c, imOriginal?.[k])])), anuncio = lerAnuncio(imOriginal);
+  if(anuncio.ruim) return ruim(...anuncio.ruim);
+  if(anuncio.publicado && !corpo.cidade) return ruim('Para publicar nos sites, escreva a cidade', 'im-cidade');
+  const priv = Object.fromEntries(Object.entries(PRIVADOS).map(([k, c]) => [k, lido(c, S.PROPRIETARIOS.get(S.editImovelId)?.[k])]));
+  for(const [k, oque] of [['condominio_mensal', 'o condomínio'], ['iptu_anual', 'o IPTU']]) {
+    const n = custoDigitado(campo(PRIVADOS[k]).value);
+    if(n === undefined) return ruim(`Não entendi ${oque}. Escreva só o número, por exemplo 850 ou 1.200,50`, PRIVADOS[k]);
+    priv[k] = n ?? '';
+  }
   if(lendoFotos()) { showToast('Espere as fotos terminarem de carregar','info',3000); return; }
-  const propNome = document.getElementById('im-propnome').value.trim(), propTel = document.getElementById('im-proptel').value.trim(), eraEdicao = !!S.editImovelId;
   const now = new Date().toISOString(), ficha = S.fichaImovel;
-  const imOriginal = S.editImovelId ? S.antesImovel : null;
   if(S.editImovelId && !podeEditarImovel(imOriginal)) { showToast('❌ Só quem cadastrou este imóvel pode alterá-lo','error'); return; }
   const im = {
     id: S.editImovelId||S.idImovelNovo,
@@ -437,25 +530,33 @@ async function gravarImovel(conta) {
     origemProp: document.getElementById('im-origemprop').value.trim(),
     obs: document.getElementById('im-obs').value.trim(),
     mercado: document.getElementById('im-mercado').value,
-    area, link, situacao: document.getElementById('im-situacao').value, fotos: [],
+    area, link, situacao: document.getElementById('im-situacao').value,
+    ...corpo, areaTotal, moeda, valorAnterior, ...anuncio,
     createdAt: S.editImovelId ? (S.IMOVEIS.find(x=>x.id===S.editImovelId)||{}).createdAt||now : now
   };
-  let novas = [];
-  const tirar = fotosTiradas();
+  // arquivos, imovel, lista de fotos e, so no fim, apagar os arquivos tirados. presas = as fotos nao foram lidas: ficam como estao
+  const presas = S.fotosPresas, eram = imOriginal?.fotos||[]; let quero = eram;
   travarFicha('imovel-modal-overlay', true);
-  try { ({ caminhos: im.fotos, novas } = await subirFotos(im.id, im.userId, conta)); }
-  catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Tente de novo.','error',5000); return; }
-  if(imOriginal && !await juntarFotos(im, imOriginal, tirar)) { apagarFotos(novas); showToast('❌ Não consegui salvar. Tente de novo.','error',5000); return; }
+  if(!presas) try { quero = await subirFotos(im.id, im.userId, conta); }
+  catch(e) { showToast('❌ Uma foto não subiu, e nada foi salvo. Toque em Salvar de novo.','error',5000); return; }
   const imErr=await sbSaveImovel(im, imOriginal);
-  if(imErr){ if(imErr.prazo) { manterFotos(im.fotos); S.relerImoveis = true; } else apagarFotos(novas); showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
-  S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
+  if(imErr){ if(imErr.prazo) S.relerImoveis = true; showToast('❌ Erro ao salvar imóvel: '+imErr.message,'error'); return; }
   S.tentouImovel = null; S.relerImoveis = false;
-  apagarFotos(tirar.filter(c => !im.fotos.includes(c)));
-  const propOk = await gravarProprietario(im, propNome, propTel);
-  if(!propOk) { S.editImovelId = im.id; S.antesImovel = im; renderImoveis(); showToast('Imóvel salvo, mas o proprietário não. Toque em Salvar de novo.','error',6000); abrirFotos(im.fotos); guardarFicha('imovel-modal-overlay'); return; }
-  if(ficha === S.fichaImovel) closeImovelModal();
+  const f = presas ? {} : await gravarFotos(im.id, quero, eram);
+  if(f.fotos) gravadas.add(im.id);
+  im.fotos = f.fotos || (presas && S.IMOVEIS.find(x => x.id === im.id)?.fotos) || eram;
+  S.IMOVEIS = S.IMOVEIS.some(x=>x.id===im.id) ? S.IMOVEIS.map(x=>x.id===im.id?im:x) : [...S.IMOVEIS, im];
+  const propOk = await gravarProprietario(im, priv);
   renderImoveis();
-  showToast(eraEdicao?'Imóvel atualizado!':'Imóvel salvo!','success');
+  if(f.erro || !propOk) {   // a ficha fica aberta, ja como edicao: Salvar de novo so manda o que faltou
+    S.editImovelId = im.id; S.antesImovel = im; S.relerImoveis = fotosIncertas(); campo('imovel-modal-title').textContent = 'Editar Imóvel';
+    if(f.fotos) abrirFotos(im.fotos);
+    const oque = !f.erro ? 'os dados do proprietário não.' : /fotos_demais/.test(f.erro) ? 'as fotos não: passou de 300. Tire algumas.' : /nao_encontrado/.test(f.erro) ? 'as fotos não: ele já não existe. Veja na Lixeira.' : propOk ? 'as fotos não.' : 'as fotos e os dados do proprietário não.';
+    showToast(`Imóvel salvo, mas ${oque} Toque em Salvar de novo.`,'error',6000); return;
+  }
+  if(ficha === S.fichaImovel) closeImovelModal();
+  const feito = eraEdicao?'Imóvel atualizado!':'Imóvel salvo!', aviso = im.publicado ? avisoDoSite(im) : '';
+  showToast(aviso ? `${feito} ${aviso}` : feito, aviso ? 'info' : 'success', aviso ? 6000 : undefined);
 }
 
 export async function deleteImovel(id) {
@@ -476,4 +577,4 @@ export async function deleteImovel(id) {
 }
 
 // Como antes da divisao, o HTML (onclick="...") e os testes chamam estas funcoes pelo nome global.
-Object.assign(window, { parseVal, valorDigitado, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel, filtrarSituacao, areaDigitada, linkDigitado });
+Object.assign(window, { parseVal, valorDigitado, calcMatch, renderMatches, sbSaveImovel, sbDeleteImovel, podeEditarImovel, loadImoveis, renderImoveis, openImovelModal, closeImovelModal, saveImovel, deleteImovel, filtrarSituacao, areaDigitada, linkDigitado, relerFotos, mudouMoeda, mudouMercado, custoDigitado });

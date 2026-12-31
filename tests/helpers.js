@@ -12,6 +12,18 @@ function sessaoFalsa() {
   return { access_token: 'tok-falso', refresh_token: 'ref-falso', token_type: 'bearer', expires_in: 3600, expires_at: exp, user: USER };
 }
 
+// as linhas de imovel_fotos de um imovel
+const linhasDeFotos = (imovel_id, caminhos) => caminhos.map((caminho, i) => ({ id: `${imovel_id}-f${String(i + 1).padStart(3, '0')}`, imovel_id, ordem: i + 1, caminho }));
+// a mesma conta de public.gravar_fotos_imovel (banco/castel.sql), sobre as linhas falsas. -> [status, resposta]
+function gravarFotosFalso(tabelas, { p_imovel, p_quero, p_eram }) {
+  if (![p_quero, p_eram].every(l => Array.isArray(l) && !l.includes(null))) return [400, { code: 'P0001', message: 'parametro_invalido: lista de fotos vazia ou com buraco' }];
+  const todas = tabelas.imovel_fotos || [], ha = todas.filter(f => f.imovel_id === p_imovel).sort((a, b) => a.ordem - b.ordem).map(f => f.caminho);
+  const fim = [...new Set(p_quero.filter(c => !p_eram.includes(c) || ha.includes(c)).concat(ha.filter(c => !p_eram.includes(c) && !p_quero.includes(c))))];
+  if (fim.length > 300) return [400, { code: 'P0001', message: 'fotos_demais: no maximo 300' }];
+  tabelas.imovel_fotos = [...todas.filter(f => f.imovel_id !== p_imovel), ...linhasDeFotos(p_imovel, fim)];
+  return [200, fim];
+}
+
 /** tabelas: { clientes: [...], visitas: [...], ... }. logado: define a sessao no localStorage antes da pagina carregar. */
 async function preparar(page, { tabelas = {}, logado = true, loginOk = true, maxLinhas = 1000, falharNoOffset = null, guardar = false } = {}) {
   const escritas = [];      // { metodo, tabela, corpo }
@@ -56,6 +68,7 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
         if (m === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
         let corpo = null; try { corpo = route.request().postDataJSON(); } catch (e) { corpo = route.request().postData(); }
         escritas.push({ metodo: m, tabela, corpo, query: url.search, caminho: url.pathname });
+        if (url.pathname.endsWith('/rpc/gravar_fotos_imovel')) { const [status, json] = gravarFotosFalso(tabelas, corpo); return route.fulfill({ status, contentType: 'application/json', json }); }
         // guardar: o que for inserido passa a ser lido depois, como num banco
         if (guardar && m === 'POST' && corpo) (tabelas[tabela] = tabelas[tabela] || []).push(...[].concat(corpo));
         // editar devolve a linha inteira ja mudada, como o banco
@@ -79,4 +92,4 @@ async function preparar(page, { tabelas = {}, logado = true, loginOk = true, max
   });
   return { escritas, leituras, externas };
 }
-module.exports = { preparar, USER, PROFILE, SB_HOST };
+module.exports = { preparar, linhasDeFotos, gravarFotosFalso, USER, PROFILE, SB_HOST };

@@ -52,7 +52,7 @@ test('editar guarda o mercado e a origem que o agente gravou, mesmo fora da list
 });
 test('imovel: grava o mercado, nao mostra R$ no Paraguai, e so combina com lead do mesmo mercado', async ({ page }) => {
   const r = await abrir(page); await page.evaluate(() => { goTo('imoveis'); }); await expect(page.locator('#im-list')).toContainText('R$ 100'); await chave(page, 'Paraguai');
-  await expect(page.locator('#im-list')).toContainText('Valor: 100'); await expect(page.locator('#im-list')).not.toContainText('R$');
+  await expect(page.locator('#im-list')).toContainText('US$ 100'); await expect(page.locator('#im-list')).not.toContainText('R$');
   await page.evaluate(() => { openImovelModal('ip'); }); await expect(page.locator('#im-mercado')).toHaveValue('Paraguai'); await page.fill('#im-obs', 'nova'); await page.evaluate(() => saveImovel());
   await expect.poll(() => r.escritas.filter(e => e.tabela === 'imoveis').map(e => e.corpo)).toEqual([{ obs: 'nova' }]); expect(await page.evaluate(() => IMOVEIS.find(x => x.id === 'ip').mercado)).toBe('Paraguai');
   await page.evaluate(() => { goTo('clientes'); selectClient('p1'); }); await expect(page.locator('#match-list-p1')).not.toContainText('Predio ib');
