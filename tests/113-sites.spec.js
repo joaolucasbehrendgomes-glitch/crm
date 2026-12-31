@@ -164,6 +164,17 @@ test('valor anterior menor ou igual ao valor: avisa e nao grava', async ({ page 
   const r = await abrir(page); for (const v of ['900.000', '850.000']) { await ficha(page); await page.locator('#im-valor').fill('900.000'); await page.locator('#im-valoranterior').fill(v); await salvar(page); await aviso(page).toContainText('valor anterior precisa ser maior'); await expect(page.locator('#im-valoranterior')).toBeFocused(); await page.evaluate(() => { closeImovelModal(); document.getElementById('toast').textContent = ''; }); }
   expect(gravou(r, 'imoveis')).toEqual([]); await ficha(page); await page.locator('#im-valor').fill('900.000'); await page.locator('#im-valoranterior').fill('900.001'); await salvar(page); await fechou(page); expect(gravou(r, 'imoveis')).toHaveLength(1);
 });
+test('valor anterior sem valor: avisa, leva ao valor e nao grava', async ({ page }) => {
+  const r = await abrir(page); await ficha(page); await page.locator('#im-valoranterior').fill('900.000'); await salvar(page); await aviso(page).toContainText('Falta o valor'); await expect(page.locator('#im-valor')).toBeFocused(); expect(gravou(r, 'imoveis')).toEqual([]);
+});
+test('trocar o mercado de um imovel que existe: avisa da moeda e nao mexe nela', async ({ page }) => {
+  const r = await abrir(page, { imoveis: [imo('A')] }), a = page.locator('#im-moeda-aviso'), merc = page.locator('#im-mercado'), m = page.locator('#im-moeda'); await ficha(page, 'A'); await expect(a).toBeEmpty(); await merc.selectOption('Paraguai'); await expect(a).toHaveText('A moeda continua em R$. No Paraguai o comum é US$. Confira.'); await expect(m).toHaveValue('BRL');
+  await merc.selectOption('Brasil'); await expect(a).toBeEmpty(); await merc.selectOption('Paraguai'); await m.selectOption('USD'); await expect(a).toBeEmpty(); await m.selectOption('BRL'); await merc.selectOption('Brasil'); await merc.selectOption('Paraguai'); await salvar(page); await fechou(page); expect(gravou(r, 'imoveis')).toEqual([{ mercado: 'Paraguai' }]);
+  await ficha(page); await expect(a).toBeEmpty(); await merc.selectOption('Paraguai'); await expect(a).toBeEmpty();
+});
+test('abrir a pagina sem sessao limpa os enderecos de fotos guardados', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('crm_fotos_enderecos', JSON.stringify([['x', { url: 'https://exemplo.test/object/sign/x', ate: Date.now() + 1e6 }]]))); await preparar(page, { logado: false }); await page.goto('/index.html'); await expect(page.locator('#login-screen')).not.toHaveClass(/hidden/); await expect.poll(() => page.evaluate(() => sessionStorage.getItem('crm_fotos_enderecos'))).toBeNull();
+});
 // ---- publicar por ultimo ----
 const passos = r => r.escritas.filter(e => /^(imoveis|rpc)$/.test(e.tabela)).map(e => e.tabela === 'rpc' ? 'fotos' : [e.metodo, [].concat(e.corpo)[0].publicado]), paraPublicar = async page => { await page.locator('#im-titulo').fill('T'); await page.locator('#im-cidade').fill('Itajaí'); await page.locator('#im-publicado').check(); };
 const poe = async (page, n) => { await page.locator('#im-fotos-campo').setInputFiles([arq('n.png')]); await expect(page.locator('.foto-item')).toHaveCount(n); };
@@ -179,9 +190,17 @@ test('publicar com as fotos a falhar: fica oculto, o aviso diz, e salvar de novo
   await aviso(page).toHaveText('Imóvel salvo, mas as fotos não. Por isso ainda está oculto nos sites. Toque em Salvar de novo.'); expect(passos(r)).toEqual([['POST', false]]); expect(await page.evaluate(() => IMOVEIS[0].publicado)).toBe(false); await expect(page.locator('#im-publicado')).toBeChecked(); await expect(page.locator('.im-oculto')).toHaveText('Oculto');
   ruim = false; await salvar(page); await fechou(page); expect(passos(r)).toEqual([['POST', false], 'fotos', ['PATCH', true]]); await expect(page.locator('.im-no-site')).toHaveCount(1); expect(subiram(r)).toHaveLength(1);
 });
-test('so o ultimo passo, publicar, falha: avisa que esta oculto e salvar de novo so publica', async ({ page }) => {
-  const r = await abrir(page); let ruim = true; await page.route('**/rest/v1/imoveis*', x => ruim && x.request().method() === 'PATCH' ? x.abort('connectionreset') : x.fallback()); await ficha(page); await paraPublicar(page); await poe(page, 1); await salvar(page);
-  await aviso(page).toHaveText('Imóvel salvo, mas não foi publicado: ainda está oculto nos sites. Toque em Salvar de novo.'); await aberta(page); ruim = false; await salvar(page); await fechou(page); expect(passos(r)).toEqual([['POST', false], 'fotos', ['PATCH', true]]); await expect(page.locator('.im-no-site')).toHaveCount(1);
+for (const [como, falha, texto] of [['recusado', x => x.fulfill({ status: 400, contentType: 'application/json', json: { message: 'x' } }), 'não foi publicado: ainda está oculto nos sites.'], ['sem resposta', x => x.abort('connectionreset'), 'não sabemos se foi publicado.']]) test('so o ultimo passo, publicar, fica ' + como + ': o aviso diz a verdade e salvar de novo so publica', async ({ page }) => {
+  const r = await abrir(page); let ruim = true; await page.route('**/rest/v1/imoveis*', x => ruim && x.request().method() === 'PATCH' ? falha(x) : x.fallback()); await ficha(page); await paraPublicar(page); await poe(page, 1); await salvar(page);
+  await aviso(page).toHaveText('Imóvel salvo, mas ' + texto + ' Toque em Salvar de novo.'); await aberta(page); ruim = false; await salvar(page); await fechou(page); expect(passos(r)).toEqual([['POST', false], 'fotos', ['PATCH', true]]); await expect(page.locator('.im-no-site')).toHaveCount(1);
+});
+test('publicou mas a resposta se perdeu, e a pessoa fecha: a lista e relida e mostra No site', async ({ page }) => {
+  const t = { imoveis: [imo('a')], imovel_fotos: [] }; await abrir(page, t); await page.route('**/rest/v1/imoveis*', x => { if (x.request().method() !== 'PATCH' || !x.request().postDataJSON().publicado) return x.fallback(); Object.assign(t.imoveis[0], { publicado: true, titulo: 'T', cidade: 'Itajaí' }); return x.abort('connectionreset'); });
+  await ficha(page, 'a'); await paraPublicar(page); await poe(page, 1); await salvar(page); await aviso(page).toContainText('não sabemos'); await page.keyboard.press('Escape'); await page.locator('#sair-sim').click(); await fechou(page); await expect(page.locator('.im-no-site')).toHaveText('No site');
+});
+test('imovel que ja esta no ar: as fotos falham e ele continua publicado', async ({ page }) => {
+  const r = await abrir(page, { imoveis: [site('a')], imovel_fotos: linhasDeFotos('a', muitas(1)) }); await responde(page, '**/rpc/gravar_fotos_imovel', 400, { message: 'x' }); await ficha(page, 'a'); await page.locator('#im-obs').fill('nova'); await poe(page, 2); await salvar(page);
+  await aviso(page).toHaveText('Imóvel salvo, mas as fotos não. Toque em Salvar de novo.'); expect(gravou(r, 'imoveis')).toEqual([{ obs: 'nova' }]); expect(await page.evaluate(() => IMOVEIS[0].publicado)).toBe(true); await expect(page.locator('.im-no-site')).toHaveCount(1);
 });
 // ---- arquivos e miniaturas ----
 test('envio que passou do prazo pode ter chegado: ao salvar ou ao desistir, o arquivo perdido e apagado', async ({ page }) => {
@@ -195,6 +214,9 @@ test('foto nova sobe com a pequena ao lado, de no maximo 320 px; a tabela so gua
 });
 test('so a pequena falha: salva igual, e a lista mostra a grande', async ({ page }) => {
   const r = await abrir(page); await page.route('**/storage/v1/object/imoveis-fotos/**-p.jpg', x => x.request().method() === 'POST' ? x.fulfill({ status: 400, contentType: 'application/json', json: { message: 'nao' } }) : x.fallback()); await ficha(page); await poe(page, 1); await salvar(page); await fechou(page); expect(rpc(r)[0].p_quero).toEqual(subiram(r)); await expect(page.locator('.im-capa img')).toHaveAttribute('src', new RegExp(subiram(r)[0].slice(-20)));
+});
+test('criar a miniatura da erro no aparelho: salva igual', async ({ page }) => {
+  const r = await abrir(page); await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = () => { throw new Error('sem memoria'); }; }); await ficha(page); await poe(page, 1); await salvar(page); await fechou(page); expect(rpc(r)[0].p_quero).toEqual(subiram(r)); expect([...r.subidos]).toEqual(subiram(r));
 });
 const srcs = (page, onde) => page.locator(onde + ' img').evaluateAll(l => l.map(i => decodeURIComponent(i.src).split('imoveis-fotos/')[1]?.split('?')[0]));
 test('lista e ficha usam a pequena, "ver grande" usa a grande, e tirar uma foto apaga as duas', async ({ page }) => {

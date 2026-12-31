@@ -37,8 +37,9 @@ _sb.auth.onAuthStateChange((event, session) => {
   S._sbSession  = session;
   S.currentUser = session?.user || null;
   if(event === 'SIGNED_OUT') {
-    S.currentProfile = null; esquecerEnderecos();
+    S.currentProfile = null;
   }
+  if(!session) esquecerEnderecos();   // saiu, ou abriu a pagina sem sessao
 });
 document.addEventListener('click',e=>{if(!e.target.closest('.btn-theme')&&!e.target.closest('.theme-dropdown'))document.getElementById('theme-dropdown').classList.add('hidden');});
 

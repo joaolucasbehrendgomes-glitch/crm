@@ -386,8 +386,13 @@ const campo = id => document.getElementById(id);
 const limpo = v => String(v ?? '').replace(/\r\n?/g, '\n').trim();
 const lido = (id, antes) => limpo(campo(id).value) === limpo(antes) ? antes ?? '' : limpo(campo(id).value);
 let mexeuMoeda = false;   // imovel novo: a moeda acompanha o mercado ate a pessoa escolher uma
-export function mudouMoeda() { mexeuMoeda = true; }
-export function mudouMercado() { if(!S.editImovelId && !mexeuMoeda) campo('im-moeda').value = moedaDoMercado(campo('im-mercado').value); }
+export function mudouMoeda() { mexeuMoeda = true; campo('im-moeda-aviso').textContent = ''; }
+// imovel que ja existe: a moeda nunca muda sozinha, so se avisa
+export function mudouMercado() {
+  const m = campo('im-mercado').value, tem = campo('im-moeda').value, comum = moedaDoMercado(m);
+  if(!S.editImovelId) { if(!mexeuMoeda) campo('im-moeda').value = comum; return; }
+  campo('im-moeda-aviso').textContent = m === mercadoDe(S.antesImovel) || tem === comum ? '' : `A moeda continua em ${SIMBOLO[tem]}. No ${m} o comum é ${SIMBOLO[comum]}. Confira.`;
+}
 // "US$ 250.000" escrito no valor, com a moeda em R$: melhor perguntar do que publicar errado
 export const moedaEscrita = s => /us\$|u\$s|usd|d[óo]lar/i.test(s) ? 'USD' : /r\$|reais/i.test(s) ? 'BRL' : /₲|g\$|gs\b|guaran/i.test(s) ? 'PYG' : null;
 // condominio e IPTU podem ser menores que 100
@@ -402,7 +407,7 @@ export function openImovelModal(id) {
   fields.forEach(f => { const el=document.getElementById(f); if(el) el.value=''; });
   document.getElementById('im-mercado').value = mercadoPadrao();
   document.getElementById('im-situacao').value = 'Disponível';
-  mexeuMoeda = false; campo('im-moeda').value = moedaDoMercado(mercadoPadrao());
+  mexeuMoeda = false; campo('im-moeda-aviso').textContent = ''; campo('im-moeda').value = moedaDoMercado(mercadoPadrao());
   campo('im-publicado').checked = false; campo('im-site-br').checked = campo('im-site-py').checked = true;
   campo('im-sites').hidden = !souAdmin();
   campo('im-priv-aviso').textContent = id && S.propFalhou ? 'Não consegui ler estes dados agora. O que está vazio aqui pode já estar preenchido.' : '';
@@ -493,6 +498,7 @@ async function gravarImovel(conta) {
   if(valor === undefined) return ruim('Não entendi o valor. Escreva só o número, por exemplo 850.000 ou 1,5 milhão', 'im-valor');
   if(valorAnterior === undefined) return ruim('Não entendi o valor anterior. Escreva só o número, por exemplo 900.000', 'im-valoranterior');
   for(const c of ['im-valor', 'im-valoranterior']) { const m = moedaEscrita(campo(c).value); if(m && m !== moeda) return ruim(`No valor está escrito ${SIMBOLO[m]}, mas a moeda escolhida é ${SIMBOLO[moeda]}. Acerte um dos dois.`, 'im-moeda'); }
+  if(valorAnterior && !valor) return ruim('Falta o valor de agora. O valor anterior só serve para mostrar que o preço baixou', 'im-valor');
   if(valorAnterior && valorAnterior <= valor) return ruim('O valor anterior precisa ser maior que o valor. Se o preço não baixou, deixe vazio', 'im-valoranterior');
   const area = areaDigitada(campo('im-area').value), areaTotal = areaDigitada(campo('im-areatotal').value), link = linkDigitado(campo('im-link').value);
   if(area === undefined) return ruim('Não entendi a área. Escreva só os metros, por exemplo 120 ou 1.200,50', 'im-area');
@@ -555,7 +561,7 @@ async function gravarImovel(conta) {
   if(f.erro || !propOk || pubErr) {   // a ficha fica aberta, ja como edicao: Salvar de novo so manda o que faltou
     S.editImovelId = im.id; S.antesImovel = im; S.relerImoveis = fotosIncertas() || !propOk || !!pubErr; campo('imovel-modal-title').textContent = 'Editar Imóvel';
     if(f.fotos) abrirFotos(im.fotos);
-    const oque = !f.erro ? (pubErr ? (propOk ? '' : 'os dados do proprietário não, e ') + 'não foi publicado: ainda está oculto nos sites.' : 'os dados do proprietário não.') : /fotos_demais/.test(f.erro) ? 'as fotos não: passou de 300. Tire algumas.' : /nao_encontrado/.test(f.erro) ? 'as fotos não: ele já não existe. Veja na Lixeira.' : propOk ? 'as fotos não.' : 'as fotos e os dados do proprietário não.';
+    const oque = !f.erro ? (pubErr ? (propOk ? '' : 'os dados do proprietário não, e ') + (pubErr.prazo ? 'não sabemos se foi publicado.' : 'não foi publicado: ainda está oculto nos sites.') : 'os dados do proprietário não.') : /fotos_demais/.test(f.erro) ? 'as fotos não: passou de 300. Tire algumas.' : /nao_encontrado/.test(f.erro) ? 'as fotos não: ele já não existe. Veja na Lixeira.' : propOk ? 'as fotos não.' : 'as fotos e os dados do proprietário não.';
     showToast(`Imóvel salvo, mas ${oque}${f.erro && porUltimo ? ' Por isso ainda está oculto nos sites.' : ''} Toque em Salvar de novo.`,'error',6000); return;
   }
   if(ficha === S.fichaImovel) closeImovelModal();
